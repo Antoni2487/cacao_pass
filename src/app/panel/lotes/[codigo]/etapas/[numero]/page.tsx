@@ -10,6 +10,7 @@ import { PATRON_CODIGO_LOTE } from "@/lib/qr";
 import { crearClienteServidor } from "@/lib/supabase/server";
 import { CAMPOS_ETAPA, faltantesObligatorios } from "@/lib/trazabilidad/catalogo";
 import { RED_BLOCKCHAIN, urlExplorador } from "@/lib/trazabilidad/explorador";
+import { valorDeCampo } from "@/lib/trazabilidad/presentacion";
 import { puedeGuardarBorrador, type EtapaParaReglas } from "@/lib/trazabilidad/reglas";
 import { cn, formatearFecha, formatearNumero } from "@/lib/utils";
 import { ETIQUETAS, TIPOS_ETAPA, type Documento, type Etapa } from "@/types/dominio";
@@ -199,25 +200,17 @@ function Pasos({ codigo, actual, etapas }: { codigo: string; actual: number; eta
   );
 }
 
-function valorLegible(etapa: Etapa, nombre: string) {
-  const campo = CAMPOS_ETAPA[etapa.tipo].find((c) => c.nombre === nombre);
-  const v = etapa.datos[nombre];
-  if (v === undefined || v === null || v === "") return "—";
-  if (campo?.tipo === "seleccion")
-    return campo.opciones?.find((o) => o.valor === v)?.etiqueta ?? String(v);
-  if (campo?.tipo === "fecha") return formatearFecha(String(v));
-  if (typeof v === "number")
-    return `${formatearNumero(v)}${campo?.unidad ? ` ${campo.unidad}` : ""}`;
-  return String(v);
-}
-
 function DatosSellados({ etapa }: { etapa: Etapa }) {
   return (
     <dl className="grid gap-2 p-6 sm:grid-cols-2">
       <Dato etiqueta="Ubicación" valor={etapa.ubicacion} />
       <Dato etiqueta="Fecha y hora" valor={formatearFecha(etapa.fecha)} />
       {CAMPOS_ETAPA[etapa.tipo].map((c) => (
-        <Dato key={c.nombre} etiqueta={c.etiqueta} valor={valorLegible(etapa, c.nombre)} />
+        <Dato
+          key={c.nombre}
+          etiqueta={c.etiqueta}
+          valor={valorDeCampo(etapa.tipo, etapa.datos, c.nombre)}
+        />
       ))}
     </dl>
   );

@@ -8,6 +8,7 @@ import { Guilloche } from "@/components/publico/guilloche";
 import { variedadEnFrase } from "@/components/publico/piezas";
 import { ButtonLink } from "@/components/ui/button";
 import { RED_BLOCKCHAIN } from "@/lib/trazabilidad/explorador";
+import { soloSelladas } from "@/components/publico/datos-pasaporte";
 import { lotesDeDemostracion, type LoteVerificado } from "@/lib/trazabilidad/servicio";
 import { cn, formatearNumero } from "@/lib/utils";
 import { ETIQUETAS } from "@/types/dominio";
@@ -18,7 +19,8 @@ export const revalidate = 300;
 const cargarDemo = unstable_cache(
   async () => {
     try {
-      return await lotesDeDemostracion();
+      // El público no ve los borradores.
+      return (await lotesDeDemostracion()).map(soloSelladas);
     } catch (error) {
       console.error("[portada] lotes de ejemplo", error);
       return [];
@@ -31,7 +33,11 @@ const cargarDemo = unstable_cache(
 export default async function Portada() {
   const lotes = await cargarDemo();
   const verificado = lotes.find((l) => l.estado === "verificado");
-  const alterado = lotes.find((l) => l.estado === "alterado");
+  // Para explicar la alteración se prefiere el lote con un dato cambiado.
+  const alterados = lotes.filter((l) => l.estado === "alterado");
+  const alterado =
+    alterados.find((l) => !l.etapas.some((e) => e.documentos.some((d) => d.alterado))) ??
+    alterados[0];
   const destacado = verificado ?? lotes[0];
 
   return (
@@ -148,17 +154,17 @@ const pasos = [
   {
     titulo: "Se registra cada etapa",
     texto:
-      "Cosecha, fermentación y secado, acopio, planta y exportación. Cada una con fecha, lugar, peso, humedad y fotos de evidencia.",
+      "Las 5 etapas del INIA: cosecha, fermentación, secado, calidad y exportación. Cada una con sus datos y sus documentos (fichas, análisis, guías), cada documento con su propia huella.",
   },
   {
     titulo: "Se sella su huella digital",
     texto:
-      "El sistema resume los datos en un hash SHA-256 y lo graba en una transacción de Polygon. Queda ahí para siempre y cuesta fracciones de centavo.",
+      "Los datos, las huellas de los documentos y el hash de la etapa anterior se resumen en un hash SHA-256 que se graba en Polygon. Así las etapas quedan encadenadas: cambiar una rompe todas las siguientes.",
   },
   {
     titulo: "El comprador escanea el QR",
     texto:
-      "La página del lote recalcula la huella con los datos de hoy y la compara con la de la blockchain. Si no coinciden, lo avisa.",
+      "La página del lote recalcula cada huella con los datos y archivos de hoy, revisa la cadena y la compara con la blockchain. También puede comprobar un documento que le hayan enviado.",
   },
 ];
 
@@ -186,8 +192,10 @@ function ComoFunciona() {
 // ---------------------------------------------------------------------------
 
 function SiAlguienCambiaUnDato({ lote }: { lote: LoteVerificado }) {
-  const etapa = lote.etapas.find((e) => e.estado === "alterado");
+  const etapa = lote.etapas.find((e) => e.estado === "alterado" || e.estado === "cadena_rota");
   if (!etapa) return null;
+  const documento = etapa.documentos.find((d) => d.alterado);
+  const siguientes = lote.etapas.filter((e) => e.orden > etapa.orden).length;
 
   return (
     <section className="mx-auto grid max-w-6xl gap-10 px-5 py-20 sm:px-8 lg:grid-cols-[0.9fr_1.1fr] lg:items-center lg:py-28">
@@ -196,9 +204,13 @@ function SiAlguienCambiaUnDato({ lote }: { lote: LoteVerificado }) {
           Qué pasa si alguien cambia un dato
         </h2>
         <p className="mt-5 max-w-[48ch] text-lg leading-relaxed text-tenue">
-          En el lote {lote.lote.codigo} alguien subió el peso registrado en el centro de acopio,
-          directamente en la base de datos. La huella calculada hoy ya no es la que quedó sellada, y
-          el pasaporte lo marca como no verificado.
+          En el lote {lote.lote.codigo} alguien cambió{" "}
+          {documento ? `el archivo «${documento.nombre}»` : "un dato"} de la etapa de{" "}
+          {ETIQUETAS.tipoEtapa[etapa.tipo].toLowerCase()} después de sellarla. La huella calculada
+          hoy ya no es la que quedó sellada
+          {siguientes > 0 &&
+            ` y, como cada etapa lleva el hash de la anterior, las ${siguientes} siguientes quedan con la cadena rota`}
+          .
         </p>
         <Link
           href={`/lote/${lote.lote.codigo}`}
@@ -210,15 +222,33 @@ function SiAlguienCambiaUnDato({ lote }: { lote: LoteVerificado }) {
 
       <div className="rounded-3xl border border-borde bg-white p-5 sm:p-7">
         <p className="text-sm text-tenue">
-          Etapa: {ETIQUETAS.tipoEtapa[etapa.tipo]}, lote {lote.lote.codigo}
+          Etapa {etapa.orden}: {ETIQUETAS.tipoEtapa[etapa.tipo]}, lote {lote.lote.codigo}
         </p>
+        <p className="mt-1 text-sm font-semibold text-error-700">{etapa.motivo}</p>
         <dl className="mt-4 flex flex-col gap-3">
-          <FilaHuella
-            nombre="Huella sellada en Polygon"
-            valor={etapa.hashEnCadena ?? "No encontrada"}
-            ok
-          />
-          <FilaHuella nombre="Huella de los datos actuales" valor={etapa.hashActual} ok={false} />
+          {documento ? (
+            <>
+              <FilaHuella nombre="Huella sellada del documento" valor={documento.hash ?? "—"} ok />
+              <FilaHuella
+                nombre="Archivo guardado hoy"
+                valor="Tiene otra huella: alguien lo reemplazó."
+                ok={false}
+              />
+            </>
+          ) : (
+            <>
+              <FilaHuella
+                nombre="Huella sellada en Polygon"
+                valor={etapa.hashEnCadena ?? etapa.hashGuardado ?? "No encontrada"}
+                ok
+              />
+              <FilaHuella
+                nombre="Huella de los datos actuales"
+                valor={etapa.hashActual}
+                ok={false}
+              />
+            </>
+          )}
         </dl>
       </div>
     </section>

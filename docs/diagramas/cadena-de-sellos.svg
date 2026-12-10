@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1240 500" width="1240" height="500" font-family="Inter, 'Segoe UI', Arial, sans-serif">
   <title>Cadena de sellos de CacaoPass: cada etapa incluye el hash de la anterior</title>
   <rect width="1240" height="500" fill="#f1f2ec"/>
-  <text x="40" y="52" font-size="26" font-weight="700" fill="#241712" font-family="Georgia, serif">Cadena de sellos · lote LT-26-0007</text>
+  <text x="40" y="52" font-size="26" font-weight="700" fill="#241712" font-family="Georgia, serif">Cadena de sellos · lote LT-26-0011</text>
   <text x="40" y="82" font-size="15" fill="#6a625b">Cada etapa guarda el hash de la anterior (ant). Si cambias una, su hash cambia y las siguientes dejan de coincidir.</text>
   <defs><marker id="f" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10z" fill="#2f6b3a"/></marker></defs>
   <g>
@@ -12,7 +12,7 @@
     <text x="56" y="196" font-size="12" fill="#6a625b">ant (hash anterior)</text>
     <text x="56" y="216" font-size="16" font-family="Consolas, 'Courier New', monospace" fill="#9a5a06">000…000</text>
     <text x="56" y="244" font-size="12" fill="#6a625b">hash del registro</text>
-    <text x="56" y="264" font-size="16" font-weight="700" font-family="Consolas, 'Courier New', monospace" fill="#241712">e943…4535</text>
+    <text x="56" y="264" font-size="16" font-weight="700" font-family="Consolas, 'Courier New', monospace" fill="#241712">1e6a…702e</text>
     <line x1="140.0" y1="290" x2="140.0" y2="342" stroke="#c8901e" stroke-width="2" stroke-dasharray="5 4"/>
     <circle cx="140.0" cy="348" r="6" fill="#c8901e"/>
   </g>
@@ -23,9 +23,9 @@
     <rect x="280" y="150" width="200" height="16" fill="#6b3a22"/>
     <text x="296" y="150" font-size="16" font-weight="700" fill="#ffffff">2. Fermentación</text>
     <text x="296" y="196" font-size="12" fill="#6a625b">ant (hash anterior)</text>
-    <text x="296" y="216" font-size="16" font-family="Consolas, 'Courier New', monospace" fill="#2f6b3a">e943…4535</text>
+    <text x="296" y="216" font-size="16" font-family="Consolas, 'Courier New', monospace" fill="#2f6b3a">1e6a…702e</text>
     <text x="296" y="244" font-size="12" fill="#6a625b">hash del registro</text>
-    <text x="296" y="264" font-size="16" font-weight="700" font-family="Consolas, 'Courier New', monospace" fill="#241712">83a9…c3cc</text>
+    <text x="296" y="264" font-size="16" font-weight="700" font-family="Consolas, 'Courier New', monospace" fill="#241712">0576…0fc9</text>
     <line x1="380.0" y1="290" x2="380.0" y2="342" stroke="#c8901e" stroke-width="2" stroke-dasharray="5 4"/>
     <circle cx="380.0" cy="348" r="6" fill="#c8901e"/>
   </g>
@@ -36,9 +36,9 @@
     <rect x="520" y="150" width="200" height="16" fill="#6b3a22"/>
     <text x="536" y="150" font-size="16" font-weight="700" fill="#ffffff">3. Secado</text>
     <text x="536" y="196" font-size="12" fill="#6a625b">ant (hash anterior)</text>
-    <text x="536" y="216" font-size="16" font-family="Consolas, 'Courier New', monospace" fill="#2f6b3a">83a9…c3cc</text>
+    <text x="536" y="216" font-size="16" font-family="Consolas, 'Courier New', monospace" fill="#2f6b3a">0576…0fc9</text>
     <text x="536" y="244" font-size="12" fill="#6a625b">hash del registro</text>
-    <text x="536" y="264" font-size="16" font-weight="700" font-family="Consolas, 'Courier New', monospace" fill="#241712">e336…2c4d</text>
+    <text x="536" y="264" font-size="16" font-weight="700" font-family="Consolas, 'Courier New', monospace" fill="#241712">0ad6…4a1c</text>
     <line x1="620.0" y1="290" x2="620.0" y2="342" stroke="#c8901e" stroke-width="2" stroke-dasharray="5 4"/>
     <circle cx="620.0" cy="348" r="6" fill="#c8901e"/>
   </g>
@@ -49,9 +49,9 @@
     <rect x="760" y="150" width="200" height="16" fill="#6b3a22"/>
     <text x="776" y="150" font-size="16" font-weight="700" fill="#ffffff">4. Calidad</text>
     <text x="776" y="196" font-size="12" fill="#6a625b">ant (hash anterior)</text>
-    <text x="776" y="216" font-size="16" font-family="Consolas, 'Courier New', monospace" fill="#2f6b3a">e336…2c4d</text>
+    <text x="776" y="216" font-size="16" font-family="Consolas, 'Courier New', monospace" fill="#2f6b3a">0ad6…4a1c</text>
     <text x="776" y="244" font-size="12" fill="#6a625b">hash del registro</text>
-    <text x="776" y="264" font-size="16" font-weight="700" font-family="Consolas, 'Courier New', monospace" fill="#241712">33a3…2f44</text>
+    <text x="776" y="264" font-size="16" font-weight="700" font-family="Consolas, 'Courier New', monospace" fill="#241712">1eff…bdb2</text>
     <line x1="860.0" y1="290" x2="860.0" y2="342" stroke="#c8901e" stroke-width="2" stroke-dasharray="5 4"/>
     <circle cx="860.0" cy="348" r="6" fill="#c8901e"/>
   </g>
@@ -62,9 +62,9 @@
     <rect x="1000" y="150" width="200" height="16" fill="#6b3a22"/>
     <text x="1016" y="150" font-size="16" font-weight="700" fill="#ffffff">5. Exportación</text>
     <text x="1016" y="196" font-size="12" fill="#6a625b">ant (hash anterior)</text>
-    <text x="1016" y="216" font-size="16" font-family="Consolas, 'Courier New', monospace" fill="#2f6b3a">33a3…2f44</text>
+    <text x="1016" y="216" font-size="16" font-family="Consolas, 'Courier New', monospace" fill="#2f6b3a">1eff…bdb2</text>
     <text x="1016" y="244" font-size="12" fill="#6a625b">hash del registro</text>
-    <text x="1016" y="264" font-size="16" font-weight="700" font-family="Consolas, 'Courier New', monospace" fill="#241712">5f9c…db3b</text>
+    <text x="1016" y="264" font-size="16" font-weight="700" font-family="Consolas, 'Courier New', monospace" fill="#241712">6863…d294</text>
     <line x1="1100.0" y1="290" x2="1100.0" y2="342" stroke="#c8901e" stroke-width="2" stroke-dasharray="5 4"/>
     <circle cx="1100.0" cy="348" r="6" fill="#c8901e"/>
   </g>

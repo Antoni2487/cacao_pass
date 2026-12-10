@@ -13,10 +13,10 @@ qué abrir y qué decir. Duración: unos 10 minutos.
 
 | Lote         | Para qué sirve en la demo                                                     |
 | ------------ | ----------------------------------------------------------------------------- |
-| `LT-26-0007` | El lote completo: 5 etapas selladas, todo verificado (el «CACAO-2026-001»)    |
-| `LT-26-0008` | 3 etapas selladas y la 4 en borrador: sirve para mostrar las reglas           |
-| `LT-26-0009` | Alterado: se reemplazó el PDF de la ficha de fermentación (etapa 2)           |
-| `LT-26-0010` | Alterado: se cambió la humedad de la etapa de calidad (4) en la base de datos |
+| `LT-26-0011` | El lote completo: 5 etapas selladas, todo verificado (el «CACAO-2026-001»)    |
+| `LT-26-0012` | 3 etapas selladas y la 4 en borrador: sirve para mostrar las reglas           |
+| `LT-26-0013` | Alterado: se reemplazó el PDF de la ficha de fermentación (etapa 2)           |
+| `LT-26-0014` | Alterado: se cambió la humedad de la etapa de calidad (4) en la base de datos |
 
 > Si vuelves a crear los lotes (`npm run lotes:ejemplo -- --reiniciar`), los códigos cambian: el script
 > los imprime al final. Actualiza esta tabla.
@@ -34,7 +34,7 @@ Muestra el diagrama de la cadena.
 
 ## 1. Catálogo de tipos de documento cargado
 
-Panel → `LT-26-0008` → **Continuar: etapa 4** (Calidad y almacenamiento).
+Panel → `LT-26-0012` → **Continuar: etapa 4** (Calidad y almacenamiento).
 
 > «Cada etapa tiene su lista de documentos según el INIA y los requisitos de exportación a la UE: aquí,
 > la ficha de prueba de corte y el análisis de cadmio, los dos obligatorios. En la exportación están la
@@ -45,14 +45,14 @@ Señala la marca **Obligatorio** y el emisor de cada documento.
 
 ## 2. Lote con las 5 etapas llenas y al menos un documento por etapa
 
-Abre la página pública: `/lote/LT-26-0007/recorrido`.
+Abre la página pública: `/lote/LT-26-0011/recorrido`.
 
 > «Este es el lote completo: cosecha y quiebra, fermentación, secado, calidad y exportación. Cada una con
 > su fecha, quién la registró, sus datos clave y sus documentos, que se pueden descargar.»
 
 ## 3. Cada documento muestra su SHA-256 (64 caracteres hex)
 
-Pasa el mouse sobre la huella abreviada de un documento (`d45d…8f52`): el `title` muestra los 64
+Pasa el mouse sobre la huella abreviada de un documento (`744a…65d8`): el `title` muestra los 64
 caracteres. En el panel, la etapa sellada los muestra completos.
 
 > «Cada archivo tiene su propia huella, calculada sobre sus bytes exactos al subirlo.»
@@ -67,21 +67,21 @@ caracteres. En el panel, la etapa sellada los muestra completos.
 
 En la línea de tiempo, haz clic en **Ver en PolygonScan** de la etapa 2.
 
-> «En PolygonScan, el campo _Input Data_ es exactamente el hash del registro de la etapa: `0x83a9…`. El
+> «En PolygonScan, el campo _Input Data_ es exactamente el hash del registro de la etapa: `0x0576…`. El
 > _From_ es la wallet de la empresa. Cualquiera puede comprobarlo sin confiar en nosotros.»
 
 ## 5. Cada sello muestra `hash_anterior` y coincide con el de la etapa previa
 
 En la línea de tiempo, señala la franja verde de cada etapa:
 
-> «La etapa 1 muestra _Hash anterior 0000…0000 · inicio de la cadena_. La etapa 2 dice _e943…4535 = hash
+> «La etapa 1 muestra _Hash anterior 0000…0000 · inicio de la cadena_. La etapa 2 dice _1e6a…702e = hash
 > de la etapa 1_, y así hasta la 5. Si no coincidiera, la franja saldría en rojo.»
 
-En el panel (`LT-26-0007` → etapa 2) se ven `hash_anterior` y el hash del registro completos.
+En el panel (`LT-26-0011` → etapa 2) se ven `hash_anterior` y el hash del registro completos.
 
 ## 6. No se puede sellar la etapa N sin la N−1, ni editar una etapa sellada
 
-Panel → `LT-26-0008`:
+Panel → `LT-26-0012`:
 
 1. Abre la **etapa 5** desde los pasos de arriba → «Primero sella la etapa anterior.»
 2. Vuelve a la **etapa 4** (borrador): el botón **Sellar etapa** está deshabilitado y dice «Para sellar
@@ -93,13 +93,13 @@ Panel → `LT-26-0008`:
 
 ## 7. El QR abre la vista pública con la línea de tiempo completa
 
-Panel → **Códigos QR** → `LT-26-0007`. Escanéalo con el celular.
+Panel → **Códigos QR** → `LT-26-0011`. Escanéalo con el celular.
 
 > «El QR abre el pasaporte del lote; con _Ver recorrido del lote_ se llega a la línea de tiempo.»
 
 ## 8. «Verificar documento»: el original da OK y uno modificado da «no coincide»
 
-En `/lote/LT-26-0007/recorrido`:
+En `/lote/LT-26-0011/recorrido`:
 
 1. Descarga la **Ficha de fermentación** desde la etapa 2.
 2. Pulsa **Verificar documento** y sube ese archivo → «Coincide con «Ficha de fermentación» (etapa 2:
@@ -120,19 +120,19 @@ $b = [IO.File]::ReadAllBytes("$PWD\ficha.pdf"); $b[200] = 88
 
 ## 9. «Verificar cadena»: todo en verde; cambiar un dato en la BD a mano marca esa etapa y las siguientes en rojo
 
-1. Muestra la verificación en JSON: `/api/lotes/LT-26-0007/verificar` → `"estado": "verificado"` en las
+1. Muestra la verificación en JSON: `/api/lotes/LT-26-0011/verificar` → `"estado": "verificado"` en las
    5 etapas.
 2. En el **SQL Editor** de Supabase, cambia la masa fermentada de la etapa 2:
 
    ```sql
    update etapas
    set datos = jsonb_set(datos, '{kg_masa}', '3500')
-   where orden = 2 and lote_id = (select id from lotes where codigo = 'LT-26-0007');
+   where orden = 2 and lote_id = (select id from lotes where codigo = 'LT-26-0011');
    ```
 
-3. Recarga `/lote/LT-26-0007/recorrido`: la etapa 2 sale **Alterado** («Los datos cambiaron después del
+3. Recarga `/lote/LT-26-0011/recorrido`: la etapa 2 sale **Alterado** («Los datos cambiaron después del
    sellado.») y la 3, la 4 y la 5 **Cadena rota** («La cadena se rompió en la etapa 2.»). El pasaporte
-   (`/lote/LT-26-0007`) muestra el sello rojo y la explicación.
+   (`/lote/LT-26-0011`) muestra el sello rojo y la explicación.
 
    > «Nadie tocó la blockchain: el sistema recalculó el hash con el dato nuevo y ya no es el sellado.»
 
@@ -141,15 +141,15 @@ $b = [IO.File]::ReadAllBytes("$PWD\ficha.pdf"); $b[200] = 88
    ```sql
    update etapas
    set datos = jsonb_set(datos, '{kg_masa}', '3000')
-   where orden = 2 and lote_id = (select id from lotes where codigo = 'LT-26-0007');
+   where orden = 2 and lote_id = (select id from lotes where codigo = 'LT-26-0011');
    ```
 
    > «Con el dato original el hash vuelve a coincidir: es determinista.»
 
 Si no quieres tocar la base en vivo, muestra los dos lotes ya alterados:
 
-- `LT-26-0010`: la humedad de calidad pasó de 7 % a 6.2 % → etapa 4 alterada, etapa 5 cadena rota.
-- `LT-26-0009`: se reemplazó el PDF de la ficha de fermentación → etapa 2 alterada por documento
+- `LT-26-0014`: la humedad de calidad pasó de 7 % a 6.2 % → etapa 4 alterada, etapa 5 cadena rota.
+- `LT-26-0013`: se reemplazó el PDF de la ficha de fermentación → etapa 2 alterada por documento
   (marcado en rojo), etapas 3 a 5 cadena rota.
 
 ---

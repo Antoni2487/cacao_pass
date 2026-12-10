@@ -61,13 +61,8 @@ export interface Lote {
   updated_at: string;
 }
 
-export const TIPOS_ETAPA = [
-  "cosecha",
-  "fermentacion_secado",
-  "acopio",
-  "planta",
-  "exportacion",
-] as const;
+/** Las 5 etapas del beneficio y la exportación del cacao (INIA), en orden. */
+export const TIPOS_ETAPA = ["cosecha", "fermentacion", "secado", "calidad", "exportacion"] as const;
 export type TipoEtapa = (typeof TIPOS_ETAPA)[number];
 
 export interface Etapa {
@@ -98,10 +93,10 @@ export const ETIQUETAS = {
     exportado: "Exportado",
   } satisfies Record<EstadoLote, string>,
   tipoEtapa: {
-    cosecha: "Cosecha",
-    fermentacion_secado: "Fermentación y secado",
-    acopio: "Centro de acopio",
-    planta: "Procesamiento en planta",
-    exportacion: "Exportación",
+    cosecha: "Cosecha y quiebra",
+    fermentacion: "Fermentación",
+    secado: "Secado",
+    calidad: "Calidad y almacenamiento",
+    exportacion: "Acopio, transporte y exportación",
   } satisfies Record<TipoEtapa, string>,
 } as const;

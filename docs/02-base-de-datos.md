@@ -18,15 +18,15 @@ erDiagram
 
 ## Tablas
 
-| Tabla         | Qué guarda                                                             | Notas importantes                                                                        |
-| ------------- | ---------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
-| `usuarios`    | Perfil y rol (`admin` u `operador`) de quien entra al panel            | Se crea **sola** cuando se crea el usuario en Supabase Auth (trigger `al_crear_usuario`) |
-| `productores` | Familia, cooperativa o asociación                                      | `historia` se muestra en el pasaporte público                                            |
-| `parcelas`    | Terreno del productor: hectáreas, altitud, GPS, libre de deforestación | Pertenece a un productor                                                                 |
-| `lotes`       | El lote de cacao que se exporta                                        | `codigo` se genera solo: `LT-26-0001`                                                    |
+| Tabla         | Qué guarda                                                                           | Notas importantes                                                                        |
+| ------------- | ------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------- |
+| `usuarios`    | Perfil y rol (`admin` u `operador`) de quien entra al panel                          | Se crea **sola** cuando se crea el usuario en Supabase Auth (trigger `al_crear_usuario`) |
+| `productores` | Familia, cooperativa o asociación                                                    | `historia` se muestra en el pasaporte público                                            |
+| `parcelas`    | Terreno del productor: hectáreas, altitud, GPS, libre de deforestación               | Pertenece a un productor                                                                 |
+| `lotes`       | El lote de cacao que se exporta                                                      | `codigo` se genera solo: `LT-26-0001`                                                    |
 | `etapas`      | Cada paso del recorrido: borrador o sellada, con `hash`, `hash_anterior` y `tx_hash` | Núcleo del sistema: lo que se sella en blockchain                                        |
-| `evidencias`  | Documentos por etapa con su tipo del catálogo y su SHA-256             | Archivos en el bucket `evidencias`; `ruta` permite volver a descargarlos y verificarlos  |
-| `escaneos`    | Cada vez que alguien abre el QR                                        | Para el dashboard (país y resultado)                                                     |
+| `evidencias`  | Documentos por etapa con su tipo del catálogo y su SHA-256                           | Archivos en el bucket `evidencias`; `ruta` permite volver a descargarlos y verificarlos  |
+| `escaneos`    | Cada vez que alguien abre el QR                                                      | Para el dashboard (país y resultado)                                                     |
 
 ## Reglas de integridad en la base de datos
 

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Check, ChevronLeft, Clock, ExternalLink, FileText, Link2, X } from "lucide-react";
+import { Check, ChevronLeft, Clock, ExternalLink, FileText, Link2, PenLine, Unlink, X } from "lucide-react";
 import { Bloque, CabeceraPublica } from "@/components/publico/piezas";
 import { PATRON_CODIGO_LOTE } from "@/lib/qr";
 import {
@@ -32,6 +32,8 @@ const iconoEstado = {
   verificado: { icono: Check, clase: "bg-exito-700 text-white" },
   alterado: { icono: X, clase: "bg-error-700 text-white" },
   pendiente: { icono: Clock, clase: "bg-aviso-700 text-white" },
+  cadena_rota: { icono: Unlink, clase: "bg-error-700 text-white" },
+  borrador: { icono: PenLine, clase: "bg-cacao-200 text-cacao-900" },
 } as const;
 
 /** 06 · Recorrido del lote. */

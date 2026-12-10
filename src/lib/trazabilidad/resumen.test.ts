@@ -54,6 +54,26 @@ describe("resumirVerificaciones", () => {
     expect(r.verificados).toBe(0);
   });
 
+  it("cuenta cadena_rota como alteración y la usa si no hay alterado", () => {
+    const r = resumirVerificaciones(
+      [
+        lote("LT-7", "alterado", [
+          { tipo: "cosecha", estado: "verificado", motivo: "ok" },
+          { tipo: "fermentacion", estado: "cadena_rota", motivo: "No coincide con el hash de la etapa anterior." },
+        ]),
+      ],
+      1,
+    );
+    expect(r.alertas).toEqual([
+      {
+        codigo: "LT-7",
+        productor: "Productor LT-7",
+        etapa: "fermentacion",
+        motivo: "No coincide con el hash de la etapa anterior.",
+      },
+    ]);
+  });
+
   it("avisa cuando no se revisaron todos los lotes", () => {
     expect(resumirVerificaciones([lote("LT-1", "verificado")], 150).truncado).toBe(true);
   });

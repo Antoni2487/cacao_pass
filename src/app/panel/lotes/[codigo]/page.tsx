@@ -3,18 +3,17 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, Clock, Link2, ShieldCheck, TriangleAlert, WifiOff } from "lucide-react";
 import { EstadoLoteBadge } from "@/components/panel/estado-lote";
-import { ReintentarSellado } from "@/components/panel/reintentar-sellado";
 import { TarjetaQr } from "@/components/panel/tarjeta-qr";
 import { MapaParcela, iniciales } from "@/components/publico/piezas";
 import { Badge } from "@/components/ui/badge";
 import { ButtonLink } from "@/components/ui/button";
-import { Card, CardHeader, EstadoVacio } from "@/components/ui/card";
+import { Card, CardHeader } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
 import { PATRON_CODIGO_LOTE, urlPublicaLote } from "@/lib/qr";
 import { RED_BLOCKCHAIN, abreviarHash, urlExplorador } from "@/lib/trazabilidad/explorador";
 import { verificarLote, type LoteVerificado } from "@/lib/trazabilidad/servicio";
 import { cn, formatearFecha, formatearNumero } from "@/lib/utils";
-import { ETIQUETAS } from "@/types/dominio";
+import { ETIQUETAS, TIPOS_ETAPA } from "@/types/dominio";
 
 type Props = {
   params: Promise<{ codigo: string }>;
@@ -34,7 +33,11 @@ export default async function LotePage({ params, searchParams }: Props) {
 
   const { lote, etapas } = resultado;
   const { productores: productor, parcelas: parcela } = lote;
-  const selladas = etapas.filter((e) => e.sellado_en).length;
+  const selladas = etapas.filter((e) => e.estadoRegistro === "sellada").length;
+  // Primera etapa aún sin sellar: a la que lleva "Continuar".
+  const siguiente = TIPOS_ETAPA.findIndex(
+    (_, i) => etapas.find((e) => e.orden === i + 1)?.estadoRegistro !== "sellada",
+  );
 
   return (
     <>
@@ -53,9 +56,9 @@ export default async function LotePage({ params, searchParams }: Props) {
             <ButtonLink href={`/lote/${lote.codigo}`} target="_blank" variante="secundario">
               Ver pasaporte público
             </ButtonLink>
-            {etapas.length < 5 && (
-              <ButtonLink href={`/panel/etapas/nueva?lote=${lote.codigo}`}>
-                Registrar etapa
+            {siguiente >= 0 && (
+              <ButtonLink href={`/panel/lotes/${lote.codigo}/etapas/${siguiente + 1}`}>
+                Continuar: etapa {siguiente + 1}
               </ButtonLink>
             )}
           </>
@@ -67,7 +70,8 @@ export default async function LotePage({ params, searchParams }: Props) {
           role="alert"
           className="mb-6 rounded-xl bg-aviso-50 px-4 py-3 text-sm font-medium text-aviso-700"
         >
-          La etapa se guardó, pero no se pudo sellar en blockchain. Usa “Reintentar sellado”.
+          La etapa se congeló, pero no se pudo enviar a la blockchain. Ábrela y usa “Reintentar
+          sellado”.
         </p>
       )}
 
@@ -136,42 +140,55 @@ export default async function LotePage({ params, searchParams }: Props) {
               titulo="Recorrido y sellos en blockchain"
               accion={<span className="text-sm text-tenue">{selladas} de 5 etapas selladas</span>}
             />
-            {etapas.length === 0 ? (
-              <EstadoVacio>Aún no se registran etapas para este lote.</EstadoVacio>
-            ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full min-w-[680px] text-sm">
-                  <thead className="border-b border-borde bg-crema text-left text-xs font-semibold text-tenue">
-                    <tr>
-                      <th className="px-6 py-3">Etapa</th>
-                      <th className="px-6 py-3">Fecha</th>
-                      <th className="px-6 py-3">Ubicación</th>
-                      <th className="px-6 py-3">Hash</th>
-                      <th className="px-6 py-3">Blockchain</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-borde">
-                    {etapas.map((etapa) => (
-                      <tr key={etapa.id}>
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[680px] text-sm">
+                <thead className="border-b border-borde bg-crema text-left text-xs font-semibold text-tenue">
+                  <tr>
+                    <th className="px-6 py-3">Etapa</th>
+                    <th className="px-6 py-3">Fecha</th>
+                    <th className="px-6 py-3">Ubicación</th>
+                    <th className="px-6 py-3">Hash</th>
+                    <th className="px-6 py-3">Estado</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-borde">
+                  {TIPOS_ETAPA.map((tipo, i) => {
+                    const etapa = etapas.find((e) => e.orden === i + 1);
+                    const href = `/panel/lotes/${lote.codigo}/etapas/${i + 1}`;
+                    const roto = etapa?.estado === "alterado" || etapa?.estado === "cadena_rota";
+                    return (
+                      <tr key={tipo}>
                         <td className="px-6 py-3.5 font-semibold">
-                          {ETIQUETAS.tipoEtapa[etapa.tipo]}
+                          <Link href={href} className="hover:text-cacao-700 hover:underline">
+                            {i + 1}. {ETIQUETAS.tipoEtapa[tipo]}
+                          </Link>
                         </td>
                         <td className="px-6 py-3.5 whitespace-nowrap">
-                          {formatearFecha(etapa.fecha)}
+                          {etapa ? formatearFecha(etapa.fecha) : "—"}
                         </td>
-                        <td className="px-6 py-3.5">{etapa.ubicacion}</td>
+                        <td className="px-6 py-3.5">{etapa?.ubicacion ?? "—"}</td>
                         <td
-                          className={cn(
-                            "px-6 py-3.5 font-mono text-xs",
-                            etapa.estado === "alterado" && "text-error-700",
-                          )}
-                          title={etapa.hashActual}
+                          className={cn("px-6 py-3.5 font-mono text-xs", roto && "text-error-700")}
+                          title={etapa?.hashGuardado ?? undefined}
                         >
-                          {abreviarHash(etapa.hashActual, 4, 4)}
+                          {etapa?.hashGuardado ? abreviarHash(etapa.hashGuardado, 4, 4) : "—"}
                         </td>
                         <td className="px-6 py-3.5">
-                          {etapa.estado === "alterado" ? (
+                          {!etapa ? (
+                            <Link
+                              href={href}
+                              className="text-xs font-semibold text-tenue hover:underline"
+                            >
+                              Sin registrar
+                            </Link>
+                          ) : etapa.estado === "alterado" ? (
                             <Badge tono="error">Alterado</Badge>
+                          ) : etapa.estado === "cadena_rota" ? (
+                            <Badge tono="error">Cadena rota</Badge>
+                          ) : etapa.estadoRegistro === "borrador" ? (
+                            <Link href={href}>
+                              <Badge tono="aviso">Borrador</Badge>
+                            </Link>
                           ) : etapa.sellado_en && etapa.tx_hash ? (
                             <a
                               href={urlExplorador(etapa.tx_hash)}
@@ -182,15 +199,20 @@ export default async function LotePage({ params, searchParams }: Props) {
                               <Link2 className="size-3.5" aria-hidden /> Sellado
                             </a>
                           ) : (
-                            <ReintentarSellado etapaId={etapa.id} />
+                            <Link
+                              href={href}
+                              className="text-xs font-semibold text-aviso-700 hover:underline"
+                            >
+                              Sin confirmar · reintentar
+                            </Link>
                           )}
                         </td>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
           </Card>
         </div>
 
@@ -271,7 +293,9 @@ const integridad = {
 function TarjetaIntegridad({ resultado }: { resultado: LoteVerificado }) {
   const { icono: Icono, titulo, clases } = integridad[resultado.estado];
   const verificadas = resultado.etapas.filter((e) => e.estado === "verificado").length;
-  const alterada = resultado.etapas.find((e) => e.estado === "alterado");
+  const alterada =
+    resultado.etapas.find((e) => e.estado === "alterado") ??
+    resultado.etapas.find((e) => e.estado === "cadena_rota");
 
   const texto = {
     verificado: `Los hashes de las ${verificadas} etapas coinciden con los registrados en blockchain. Nadie modificó la información.`,

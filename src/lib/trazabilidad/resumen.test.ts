@@ -37,8 +37,8 @@ describe("resumirVerificaciones", () => {
       [
         lote("LT-9", "alterado", [
           { tipo: "cosecha", estado: "verificado", motivo: "ok" },
-          { tipo: "acopio", estado: "alterado", motivo: "Los datos no coinciden." },
-          { tipo: "planta", estado: "alterado", motivo: "otra" },
+          { tipo: "secado", estado: "alterado", motivo: "Los datos no coinciden." },
+          { tipo: "calidad", estado: "alterado", motivo: "otra" },
         ]),
       ],
       1,
@@ -47,7 +47,7 @@ describe("resumirVerificaciones", () => {
       {
         codigo: "LT-9",
         productor: "Productor LT-9",
-        etapa: "acopio",
+        etapa: "secado",
         motivo: "Los datos no coinciden.",
       },
     ]);

@@ -14,7 +14,8 @@
     "test:watch": "vitest",
     "wallet:nueva": "node scripts/wallet-nueva.mjs",
     "wallet:saldo": "node --env-file-if-exists=.env.local scripts/wallet-saldo.mjs",
-    "lotes:ejemplo": "node --env-file-if-exists=.env.local --conditions=react-server --import tsx scripts/lotes-de-ejemplo.ts"
+    "lotes:ejemplo": "node --env-file-if-exists=.env.local --conditions=react-server --import tsx scripts/lotes-de-ejemplo.ts",
+    "usuario:crear": "node --env-file-if-exists=.env.local --conditions=react-server --import tsx scripts/crear-usuario.ts"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",

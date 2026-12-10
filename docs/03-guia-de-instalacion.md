@@ -30,6 +30,15 @@ set nombre = 'Lucía Paredes', rol = 'admin'
 where id = (select id from auth.users where email = 'lucia@ejemplo.com');
 ```
 
+O, más rápido, con el script (necesita `.env.local` con la service role):
+
+```bash
+npm run usuario:crear -- lucia@ejemplo.com "una-contraseña" "Lucía Paredes" --admin
+```
+
+El nombre es el que firma los sellos: aparece como «registró …» en la página pública. Sin `--admin`,
+el usuario queda como operador.
+
 Para la demo, crea al menos un **admin** (registra productores y lotes) y un **operador** (registra
 etapas).
 

@@ -53,7 +53,7 @@ distinto da otra huella: por eso «Verificar documento» puede decir si un PDF q
 que se selló.
 
 **Nivel 2: hash del registro.** Este es el registro real de la etapa 2 (fermentación) del lote de
-ejemplo `LT-26-0007`:
+ejemplo `LT-26-0011`:
 
 ```json
 {
@@ -67,18 +67,18 @@ ejemplo `LT-26-0007`:
     "temp_max_c": 47,
     "ubicacion": "Módulo de beneficio familiar, Lamas"
   },
-  "documentos": ["d45dee999e647b2b17b187ef35f397ec48ab5b2e685acdfe55c7c235f5958f52"],
+  "documentos": ["744a15d1e70523fcc1037e65992136bcc9f8b5baabf1339ffa3553de113265d8"],
   "etapa": 2,
-  "fecha_registro": "2026-12-10T06:01:15.714Z",
-  "hash_anterior": "e943d498a0bb6558eae5637be9a5a3fbe2a8af11ab2a23265062d5cd22d74535",
-  "lote": "LT-26-0007",
+  "fecha_registro": "2026-12-10T06:25:54.157Z",
+  "hash_anterior": "1e6a71206ae077de4354e8a201e9f798dbad998ed613ffbac6020f18c134702e",
+  "lote": "LT-26-0011",
   "nombre_etapa": "fermentacion",
-  "registrado_por": "tonileo2154"
+  "registrado_por": "Equipo CacaoPass"
 }
 ```
 
-SHA-256 → `83a9d6c0a991bd645035ab7ef8f5143442ff8b5a5a76ca3f453bb65cfc62c3cc`, que es lo que quedó
-grabado en Polygon (bloque 55 059 654).
+SHA-256 → `05765620d69ceee913fd559a9b757b7d0f57d29839dc322640c8401bbf0d0fc9`, que es lo que quedó
+grabado en Polygon (bloque 55 061 132).
 
 - `documentos` son los hashes del nivel 1, ordenados alfabéticamente para que el resultado no dependa
   del orden en que se subieron.
@@ -90,14 +90,14 @@ grabado en Polygon (bloque 55 059 654).
 
 ```text
 Etapa 1            Etapa 2            Etapa 3            Etapa 4            Etapa 5
-ant = 000…000  →   ant = e943…4535 →  ant = 83a9…c3cc →  ant = e336…2c4d →  ant = 33a3…2f44
-hash = e943…4535   hash = 83a9…c3cc   hash = e336…2c4d   hash = 33a3…2f44   hash = 5f9c…db3b
+ant = 000…000  →   ant = 1e6a…702e →  ant = 0576…0fc9 →  ant = 0ad6…4a1c →  ant = 1eff…bdb2
+hash = 1e6a…702e   hash = 0576…0fc9   hash = 0ad6…4a1c   hash = 1eff…bdb2   hash = 6863…d294
      │                  │                  │                  │                  │
 ═════╧══════════════════╧══════ Polygon Amoy (un sello por etapa) ══════════════╧═════
 ```
 
-Si alguien cambia un dato o un documento de la etapa 2, su hash recalculado ya no es `83a9…c3cc`: la
-etapa 2 sale **alterada**. Y como la etapa 3 guarda `ant = 83a9…c3cc`, ya no apunta a una etapa válida:
+Si alguien cambia un dato o un documento de la etapa 2, su hash recalculado ya no es `0576…0fc9`: la
+etapa 2 sale **alterada**. Y como la etapa 3 guarda `ant = 0576…0fc9`, ya no apunta a una etapa válida:
 la 3, la 4 y la 5 salen con la **cadena rota**. Para «arreglarlo» habría que volver a sellar todas las
 siguientes, y eso deja transacciones nuevas, con fecha, a la vista de cualquiera.
 
@@ -115,8 +115,8 @@ universo observable.
 Para el ser humano estos dos textos dicen lo mismo, pero para SHA-256 son distintos:
 
 ```text
-{"etapa":2,"lote":"LT-26-0007"}
-{ "lote": "LT-26-0007", "etapa": 2 }
+{"etapa":2,"lote":"LT-26-0011"}
+{ "lote": "LT-26-0011", "etapa": 2 }
 ```
 
 Si un día el código arma el JSON con otro orden de claves o con espacios, el hash cambiaría aunque los
@@ -273,9 +273,9 @@ clave privada.
 
 De los 4 lotes de ejemplo, dos se modifican a propósito **después** de sellarlos:
 
-- `LT-26-0009`: se reemplaza en Storage el PDF de la ficha de fermentación (etapa 2). La etapa 2 sale
+- `LT-26-0013`: se reemplaza en Storage el PDF de la ficha de fermentación (etapa 2). La etapa 2 sale
   alterada («Un documento cambió después del sellado.») y las etapas 3 a 5 con la cadena rota.
-- `LT-26-0010`: se cambia la humedad de la etapa de calidad (4) directo en la base de datos. La etapa 4
+- `LT-26-0014`: se cambia la humedad de la etapa de calidad (4) directo en la base de datos. La etapa 4
   sale alterada («Los datos cambiaron después del sellado.») y la 5 con la cadena rota.
 
 El guion completo de la demo está en [07-guion-de-la-demo.md](07-guion-de-la-demo.md).

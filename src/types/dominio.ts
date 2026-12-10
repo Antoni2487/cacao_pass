@@ -77,6 +77,30 @@ export interface Etapa {
   hash: string | null;
   tx_hash: string | null;
   sellado_en: string | null;
+  estado: "borrador" | "sellada";
+  /** 1 = hash antiguo (solo datos), 2 = registro encadenado. */
+  version_hash: 1 | 2;
+  hash_anterior: string | null;
+  payload_canonico: string | null;
+  registrado_por: string | null;
+  bloque: number | null;
+  created_at: string;
+}
+
+/** Documento adjunto a una etapa (tabla `evidencias`). */
+export interface Documento {
+  id: string;
+  etapa_id: string;
+  url: string;
+  tipo: "foto" | "pdf";
+  /** Id del catálogo de documentos (null en evidencias antiguas). */
+  tipo_documento: string | null;
+  nombre_original: string | null;
+  mime: string | null;
+  tamano_bytes: number | null;
+  hash_sha256: string | null;
+  /** Ruta en el bucket `evidencias`. */
+  ruta: string | null;
   created_at: string;
 }
 

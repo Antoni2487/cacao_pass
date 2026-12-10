@@ -1,55 +1,77 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { ArrowRight } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
 import { Card, EstadoVacio } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
-import { obtenerUsuarioActual } from "@/lib/auth";
 import { crearClienteServidor } from "@/lib/supabase/server";
-import { EtapaForm, type LoteParaEtapa } from "./etapa-form";
+import { ETIQUETAS, TIPOS_ETAPA, type Etapa } from "@/types/dominio";
 
 export const metadata: Metadata = { title: "Registrar etapa" };
 
-export default async function NuevaEtapaPage({
-  searchParams,
-}: {
-  searchParams: Promise<{ lote?: string }>;
-}) {
-  const [{ lote }, usuario, supabase] = await Promise.all([
-    searchParams,
-    obtenerUsuarioActual(),
-    crearClienteServidor(),
-  ]);
+type LoteEnCurso = {
+  codigo: string;
+  productores: { nombre: string } | null;
+  etapas: Pick<Etapa, "orden" | "estado">[];
+};
 
+/** Lotes con etapas por sellar, cada uno con su "Continuar: etapa N". */
+export default async function NuevaEtapaPage() {
+  const supabase = await crearClienteServidor();
   const { data, error } = await supabase
     .from("lotes")
-    .select("codigo, destino, productores(nombre), etapas(tipo, ubicacion, fecha)")
-    .neq("estado", "exportado")
+    .select("codigo, productores(nombre), etapas(orden, estado)")
     .order("created_at", { ascending: false })
-    .order("orden", { referencedTable: "etapas" })
-    .returns<LoteParaEtapa[]>();
+    .returns<LoteEnCurso[]>();
   if (error) throw new Error("No se pudo cargar la lista de lotes.");
 
-  // Solo lotes a los que aún les falta alguna etapa.
-  const lotes = data.filter((l) => l.etapas.length < 5);
-  const inicial = lotes.some((l) => l.codigo === lote) ? lote : undefined;
+  const enCurso = data
+    .map((lote) => {
+      const indice = TIPOS_ETAPA.findIndex(
+        (_, i) => lote.etapas.find((e) => e.orden === i + 1)?.estado !== "sellada",
+      );
+      const borrador = lote.etapas.some((e) => e.orden === indice + 1);
+      return { lote, numero: indice + 1, borrador };
+    })
+    .filter((l) => l.numero > 0);
 
   return (
     <>
       <PageHeader
-        titulo="Registrar etapa del lote"
-        subtitulo="Al guardar, la etapa se sella en blockchain y ya no podrá modificarse"
+        titulo="Registrar etapa"
+        subtitulo="Cada etapa se guarda como borrador, se le adjuntan sus documentos y luego se sella"
       />
-      {lotes.length === 0 ? (
-        <Card>
+      <Card>
+        {enCurso.length === 0 ? (
           <EstadoVacio>
-            No hay lotes con etapas pendientes.{" "}
-            <Link href="/panel/lotes" className="font-semibold text-cacao-700">
-              Ver lotes
+            Todos los lotes completaron sus 5 etapas.{" "}
+            <Link href="/panel/lotes/nuevo" className="font-semibold text-cacao-700">
+              Crear un lote
             </Link>
           </EstadoVacio>
-        </Card>
-      ) : (
-        <EtapaForm lotes={lotes} loteInicial={inicial} responsable={usuario.nombre} />
-      )}
+        ) : (
+          <ul className="divide-y divide-borde">
+            {enCurso.map(({ lote, numero, borrador }) => (
+              <li key={lote.codigo}>
+                <Link
+                  href={`/panel/lotes/${lote.codigo}/etapas/${numero}`}
+                  className="flex flex-wrap items-center gap-3 px-6 py-4 hover:bg-crema"
+                >
+                  <span className="min-w-0 flex-1">
+                    <span className="block font-semibold">{lote.codigo}</span>
+                    <span className="block text-sm text-tenue">{lote.productores?.nombre}</span>
+                  </span>
+                  {borrador && <Badge tono="aviso">Borrador</Badge>}
+                  <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-cacao-700">
+                    Continuar: etapa {numero} · {ETIQUETAS.tipoEtapa[TIPOS_ETAPA[numero - 1]]}
+                    <ArrowRight className="size-4" aria-hidden />
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Card>
     </>
   );
 }

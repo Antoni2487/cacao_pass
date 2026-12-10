@@ -256,7 +256,7 @@ export async function buscarDocumentoPorHash(
   hash: string,
 ): Promise<{ etapa: TipoEtapa; tipoDocumento: string; nombre: string } | null> {
   if (!/^[0-9a-f]{64}$/.test(hash)) return null;
-  const { data } = await crearClienteAdmin()
+  const { data, error } = await crearClienteAdmin()
     .from("evidencias")
     .select("tipo_documento, nombre_original, etapas!inner(tipo, estado, lotes!inner(codigo))")
     .eq("hash_sha256", hash)
@@ -270,6 +270,8 @@ export async function buscarDocumentoPorHash(
         etapas: { tipo: TipoEtapa };
       }[]
     >();
+  // Un error de la base de datos no es un "no coincide".
+  if (error) throw error;
   const doc = data?.[0];
   if (!doc) return null;
   const id = doc.tipo_documento ?? "";

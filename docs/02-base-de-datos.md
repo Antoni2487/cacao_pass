@@ -24,8 +24,8 @@ erDiagram
 | `productores` | Familia, cooperativa o asociación                                      | `historia` se muestra en el pasaporte público                                            |
 | `parcelas`    | Terreno del productor: hectáreas, altitud, GPS, libre de deforestación | Pertenece a un productor                                                                 |
 | `lotes`       | El lote de cacao que se exporta                                        | `codigo` se genera solo: `LT-26-0001`                                                    |
-| `etapas`      | Cada paso del recorrido con su `hash` y `tx_hash`                      | Núcleo del sistema: lo que se sella en blockchain                                        |
-| `evidencias`  | Fotos o PDF por etapa                                                  | Archivos en el bucket `evidencias` de Supabase Storage                                   |
+| `etapas`      | Cada paso del recorrido: borrador o sellada, con `hash`, `hash_anterior` y `tx_hash` | Núcleo del sistema: lo que se sella en blockchain                                        |
+| `evidencias`  | Documentos por etapa con su tipo del catálogo y su SHA-256             | Archivos en el bucket `evidencias`; `ruta` permite volver a descargarlos y verificarlos  |
 | `escaneos`    | Cada vez que alguien abre el QR                                        | Para el dashboard (país y resultado)                                                     |
 
 ## Reglas de integridad en la base de datos
@@ -35,9 +35,13 @@ Estas reglas están en el SQL, así que se cumplen aunque el código tenga un er
 - **La parcela del lote debe ser del mismo productor.** Se logra con una clave foránea compuesta
   `(parcela_id, productor_id) → parcelas(id, productor_id)`.
 - **Una etapa de cada tipo por lote** (`unique (lote_id, orden)`), y el orden va amarrado al tipo:
-  cosecha = 1, fermentación y secado = 2, acopio = 3, planta = 4, exportación = 5.
-- **Formato del hash y del tx_hash** validado con expresiones regulares: el hash son 64 caracteres
-  hexadecimales; el tx_hash es `0x` + 64.
+  cosecha = 1, fermentación = 2, secado = 3, calidad = 4, exportación = 5 (las 5 etapas del INIA).
+- **Formato del hash, del hash_anterior, del SHA-256 de cada documento y del tx_hash** validado con
+  expresiones regulares: los hashes son 64 caracteres hexadecimales; el tx_hash es `0x` + 64.
+- **Estado de la etapa**: `borrador` (editable, sin hash) o `sellada` (congelada). Una etapa sellada
+  con `tx_hash` nulo es una que se congeló pero cuyo envío a la blockchain falló: se puede reintentar.
+- **Versión del hash** (`version_hash`): `1` para las etapas selladas antes de la cadena (solo datos),
+  `2` para el registro encadenado (datos + documentos + `hash_anterior`).
 - **No se puede borrar un productor o una parcela que ya tenga lotes** (`on delete restrict`): se
   perdería la trazabilidad.
 - Rangos válidos para latitud (−90 a 90), longitud (−180 a 180), altitud (0 a 6000 m) y pesos (> 0).
@@ -61,6 +65,20 @@ público.
 ¿Por qué las etapas no se insertan directo desde el panel? Porque cada etapa necesita su hash y su
 sellado en blockchain. Si el navegador pudiera insertar etapas, alguien podría guardar una sin sellar o
 con un hash inventado. Por eso solo la API (con la service role) las escribe, después de calcular el hash.
+
+### ¿Por qué no hay un trigger que impida editar una etapa sellada?
+
+A propósito. La demo de la cadena de sellos consiste en cambiar un dato **a mano** en la base de datos
+(como lo haría alguien con acceso indebido) y ver que la verificación lo detecta: la etapa sale
+`alterado` y las siguientes `cadena_rota`. Un trigger impediría justamente esa prueba.
+
+La inmutabilidad la imponen dos capas:
+
+1. **RLS:** ningún usuario del panel tiene política de `update` sobre `etapas` ni `evidencias`.
+2. **La API:** solo guarda borradores; al sellar congela la etapa y después rechaza cualquier cambio
+   con «Esta etapa ya está sellada y no se puede modificar.» (`src/lib/trazabilidad/reglas.ts`).
+
+Y si aun así alguien la cambia, la blockchain lo delata: el hash sellado en Polygon ya no coincide.
 
 La función `es_admin()` se usa en las políticas para saber si el usuario de la sesión es administrador.
 

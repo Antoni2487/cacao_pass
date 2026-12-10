@@ -16,9 +16,20 @@ export function valorDeCampo(tipo: TipoEtapa, datos: Record<string, unknown>, no
   return String(v);
 }
 
+/** Campos que interesan primero al comprador; el resto sigue el orden del catálogo. */
+const PRIORIDAD: Partial<Record<TipoEtapa, string[]>> = {
+  calidad: ["humedad_pct", "cadmio_mg_kg"],
+  secado: ["humedad_final_pct"],
+  exportacion: ["destino", "contenedor"],
+};
+
 /** Los primeros `n` campos con valor: los "datos clave" de la etapa. */
 export function datosClave(tipo: TipoEtapa, datos: Record<string, unknown>, n = 3) {
-  return CAMPOS_ETAPA[tipo]
+  const primero = PRIORIDAD[tipo] ?? [];
+  const peso = (nombre: string) =>
+    primero.includes(nombre) ? primero.indexOf(nombre) : primero.length;
+  return [...CAMPOS_ETAPA[tipo]]
+    .sort((a, b) => peso(a.nombre) - peso(b.nombre))
     .filter((c) => datos[c.nombre] !== undefined && datos[c.nombre] !== "")
     .slice(0, n)
     .map((c) => ({ etiqueta: c.etiqueta, valor: valorDeCampo(tipo, datos, c.nombre) }));

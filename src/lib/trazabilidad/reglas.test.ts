@@ -9,10 +9,20 @@ import {
 const TX = `0x${"1".repeat(64)}`;
 
 function sellada(numero: number, documentos: string[] = []): EtapaParaReglas {
-  return { numero, estado: "sellada", txHash: TX, documentos: documentos.map((tipo) => ({ tipo })) };
+  return {
+    numero,
+    estado: "sellada",
+    txHash: TX,
+    documentos: documentos.map((tipo) => ({ tipo })),
+  };
 }
 function borrador(numero: number, documentos: string[] = []): EtapaParaReglas {
-  return { numero, estado: "borrador", txHash: null, documentos: documentos.map((tipo) => ({ tipo })) };
+  return {
+    numero,
+    estado: "borrador",
+    txHash: null,
+    documentos: documentos.map((tipo) => ({ tipo })),
+  };
 }
 
 const PREVIA = "Primero sella la etapa anterior.";
@@ -49,7 +59,12 @@ describe("puedeGuardarBorrador", () => {
 
   it("rechaza números fuera de las 5 etapas", () => {
     expect(puedeGuardarBorrador(0, [])).not.toBeNull();
-    expect(puedeGuardarBorrador(6, [1, 2, 3, 4, 5].map((n) => sellada(n)))).not.toBeNull();
+    expect(
+      puedeGuardarBorrador(
+        6,
+        [1, 2, 3, 4, 5].map((n) => sellada(n)),
+      ),
+    ).not.toBeNull();
   });
 });
 
@@ -76,7 +91,9 @@ describe("puedeAgregarDocumento", () => {
 
   it("adjuntar el 11.º → rechazado", () => {
     const llena = borrador(1, Array(10).fill("foto_cosecha"));
-    expect(puedeAgregarDocumento(llena, "foto_cosecha", "cosecha")).toBe("Máximo 10 documentos por etapa.");
+    expect(puedeAgregarDocumento(llena, "foto_cosecha", "cosecha")).toBe(
+      "Máximo 10 documentos por etapa.",
+    );
   });
 });
 

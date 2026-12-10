@@ -83,6 +83,8 @@ export interface Etapa {
   hash_anterior: string | null;
   payload_canonico: string | null;
   registrado_por: string | null;
+  /** Momento del sellado: es la fecha_registro que entra al hash. */
+  registrado_en: string | null;
   bloque: number | null;
   created_at: string;
 }

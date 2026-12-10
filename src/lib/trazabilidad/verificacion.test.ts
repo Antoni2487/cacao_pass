@@ -69,7 +69,10 @@ describe("estadoDelLote", () => {
 
 describe("evaluarCadena", () => {
   const h = (n: number) => String(n).repeat(64).slice(0, 64);
-  const OK = { estado: "verificado" as const, motivo: "El hash coincide con el sellado en blockchain." };
+  const OK = {
+    estado: "verificado" as const,
+    motivo: "El hash coincide con el sellado en blockchain.",
+  };
 
   /** Cadena v2 válida de `n` etapas: cada una apunta al hash guardado de la previa. */
   function cadena(n = 5): EslabonEntrada[] {
@@ -79,7 +82,9 @@ describe("evaluarCadena", () => {
       hashGuardado: h(i + 1),
       hashRecalculado: h(i + 1),
       hashAnteriorGuardado: i === 0 ? GENESIS : h(i),
-      documentos: [{ id: `doc-${i + 1}`, hashGuardado: "d".repeat(64), hashActual: "d".repeat(64) }],
+      documentos: [
+        { id: `doc-${i + 1}`, hashGuardado: "d".repeat(64), hashActual: "d".repeat(64) },
+      ],
       blockchain: OK,
       esBorrador: false,
     }));

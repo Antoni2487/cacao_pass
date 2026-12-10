@@ -1,214 +1,59 @@
 import "server-only";
 import { MARCA_DEMO } from "@/lib/demo";
-import { randomUUID } from "node:crypto";
 import { cache } from "react";
 import { crearClienteAdmin } from "@/lib/supabase/admin";
-import type { DatosEtapa } from "@/lib/validaciones/etapa";
-import type { Etapa, Lote, Parcela, Productor } from "@/types/dominio";
-import { direccionWallet, esperarConfirmacion, leerSello, sellarHash } from "./blockchain";
-import { datosDeCalidad, estadoLoteTrasEtapa, ordenDeEtapa, siguienteEtapa } from "./etapas";
-import { calcularHashEtapa } from "./hash";
+import type { Documento, Etapa, Lote, Parcela, Productor, TipoEtapa } from "@/types/dominio";
+import { direccionWallet, leerSello, type SelloEnCadena } from "./blockchain";
+import { recalcularHash } from "./cadena";
+import { tipoDocumento } from "./catalogo";
+import { hashDocumento } from "./hash";
 import { resumirVerificaciones, type ResumenIntegridad } from "./resumen";
 import {
   estadoDelLote,
+  evaluarCadena,
   evaluarEtapa,
+  type DocumentoEvaluado,
   type EstadoEtapa,
   type EstadoLoteVerificado,
 } from "./verificacion";
 
 /**
- * Casos de uso de la trazabilidad. Usan la service role porque las etapas solo
- * las escribe el servidor (ver RLS en docs/02-base-de-datos.md). Quien llame
- * a estas funciones debe haber comprobado antes la sesión del usuario.
+ * Lectura y verificación de la trazabilidad (la escritura está en registro.ts).
+ * Usa la service role: la página pública se genera en el servidor.
  */
 
-/** Error con mensaje apto para mostrar al usuario y su código HTTP. */
-export class ErrorTrazabilidad extends Error {
-  constructor(
-    mensaje: string,
-    readonly status = 400,
-  ) {
-    super(mensaje);
-  }
-}
-
-/** Tiempo que esperamos la confirmación dentro de la petición (Polygon confirma en ~2-5 s). */
-const ESPERA_CONFIRMACION_MS = 8_000;
-
-export interface ResultadoSellado {
-  etapaId: string;
-  hash: string;
-  txHash: string | null;
-  selladoEn: string | null;
-  /** Mensaje si el sellado falló; la etapa queda guardada y se puede reintentar. */
-  errorSellado: string | null;
-}
-
-function hashDeFila(etapa: Etapa, loteCodigo: string) {
-  return calcularHashEtapa({
-    lote_codigo: loteCodigo,
-    tipo: etapa.tipo,
-    orden: etapa.orden,
-    ubicacion: etapa.ubicacion,
-    fecha: etapa.fecha,
-    datos: etapa.datos,
-  });
-}
-
-/** Envía el hash a la blockchain y guarda tx_hash y, si confirma a tiempo, sellado_en. */
-async function enviarSello(etapaId: string, hash: string) {
-  const db = crearClienteAdmin();
-  try {
-    const txHash = await sellarHash(hash);
-    await db.from("etapas").update({ tx_hash: txHash }).eq("id", etapaId).throwOnError();
-
-    const fecha = await esperarConfirmacion(txHash, ESPERA_CONFIRMACION_MS);
-    const selladoEn = fecha?.toISOString() ?? null;
-    if (selladoEn) {
-      await db.from("etapas").update({ sellado_en: selladoEn }).eq("id", etapaId).throwOnError();
-    }
-    return { txHash, selladoEn, errorSellado: null };
-  } catch (error) {
-    console.error("[sellado]", error);
-    const sinFondos = (error as { code?: string }).code === "INSUFFICIENT_FUNDS";
-    return {
-      txHash: null,
-      selladoEn: null,
-      errorSellado: sinFondos
-        ? "La wallet no tiene POL suficiente para pagar el sello. Recárgala y reintenta."
-        : "No se pudo sellar en blockchain. La etapa quedó guardada: reintenta el sellado.",
-    };
-  }
-}
-
-async function subirEvidencias(loteCodigo: string, etapaId: string, archivos: File[]) {
-  if (archivos.length === 0) return;
-  const db = crearClienteAdmin();
-
-  for (const archivo of archivos) {
-    const extension = archivo.name.split(".").pop()?.toLowerCase() ?? "bin";
-    const ruta = `${loteCodigo}/${etapaId}/${randomUUID()}.${extension}`;
-    const { error } = await db.storage
-      .from("evidencias")
-      .upload(ruta, archivo, { contentType: archivo.type });
-    if (error) {
-      console.error("[evidencias]", error);
-      continue; // una evidencia fallida no debe impedir registrar la etapa
-    }
-    const { data } = db.storage.from("evidencias").getPublicUrl(ruta);
-    await db.from("evidencias").insert({
-      etapa_id: etapaId,
-      url: data.publicUrl,
-      tipo: archivo.type === "application/pdf" ? "pdf" : "foto",
-    });
-  }
-}
-
-/** RF06 + RF07 + RF08 + RF13: registra la etapa, calcula su hash y la sella. */
-export async function registrarEtapa(
-  datos: DatosEtapa,
-  responsableId: string,
-  archivos: File[],
-): Promise<ResultadoSellado> {
-  const db = crearClienteAdmin();
-
-  const { data: lote } = await db
-    .from("lotes")
-    .select("id, codigo, etapas(orden)")
-    .eq("codigo", datos.lote_codigo)
-    .maybeSingle<{ id: string; codigo: string; etapas: { orden: number }[] }>();
-  if (!lote) throw new ErrorTrazabilidad("El lote no existe.", 404);
-
-  const esperada = siguienteEtapa(lote.etapas.length);
-  if (!esperada) throw new ErrorTrazabilidad("Este lote ya completó sus 5 etapas.");
-  if (esperada !== datos.tipo) {
-    throw new ErrorTrazabilidad("Las etapas deben registrarse en orden.");
-  }
-
-  const orden = ordenDeEtapa(datos.tipo);
-  const { data: etapa, error } = await db
-    .from("etapas")
-    .insert({
-      lote_id: lote.id,
-      tipo: datos.tipo,
-      orden,
-      responsable_id: responsableId,
-      ubicacion: datos.ubicacion,
-      fecha: datos.fecha,
-      datos: datosDeCalidad(datos),
-    })
-    .select("*")
-    .single<Etapa>();
-  if (error) {
-    if (error.code === "23505") throw new ErrorTrazabilidad("Esa etapa ya fue registrada.", 409);
-    throw error;
-  }
-
-  // El hash se calcula con la fila tal como quedó en la base de datos, que es
-  // exactamente lo que se volverá a leer al verificar.
-  const hash = hashDeFila(etapa, lote.codigo);
-  await db.from("etapas").update({ hash }).eq("id", etapa.id).throwOnError();
-  await db
-    .from("lotes")
-    .update({ estado: estadoLoteTrasEtapa(orden) })
-    .eq("id", lote.id)
-    .throwOnError();
-
-  await subirEvidencias(lote.codigo, etapa.id, archivos);
-
-  return { etapaId: etapa.id, hash, ...(await enviarSello(etapa.id, hash)) };
-}
-
-/** Reintenta el sellado de una etapa pendiente (POST /api/etapas/[id]/sellar). */
-export async function reintentarSellado(etapaId: string): Promise<ResultadoSellado> {
-  const db = crearClienteAdmin();
-  const { data: etapa } = await db
-    .from("etapas")
-    .select("*, lotes(codigo)")
-    .eq("id", etapaId)
-    .maybeSingle<Etapa & { lotes: { codigo: string } }>();
-  if (!etapa) throw new ErrorTrazabilidad("La etapa no existe.", 404);
-  if (etapa.sellado_en) throw new ErrorTrazabilidad("Esta etapa ya está sellada.", 409);
-
-  // Si los datos cambiaron desde que se registró, no sellamos la versión alterada.
-  const hash = hashDeFila(etapa, etapa.lotes.codigo);
-  if (etapa.hash && etapa.hash !== hash) {
-    throw new ErrorTrazabilidad("Los datos cambiaron desde su registro; no se pueden sellar.", 409);
-  }
-  if (!etapa.hash) await db.from("etapas").update({ hash }).eq("id", etapaId).throwOnError();
-
-  // Ya se envió antes: solo esperamos su confirmación.
-  if (etapa.tx_hash) {
-    const fecha = await esperarConfirmacion(etapa.tx_hash, ESPERA_CONFIRMACION_MS);
-    if (fecha) {
-      await db
-        .from("etapas")
-        .update({ sellado_en: fecha.toISOString() })
-        .eq("id", etapaId)
-        .throwOnError();
-      return {
-        etapaId,
-        hash,
-        txHash: etapa.tx_hash,
-        selladoEn: fecha.toISOString(),
-        errorSellado: null,
-      };
-    }
-  }
-
-  return { etapaId, hash, ...(await enviarSello(etapaId, hash)) };
-}
+export { ErrorTrazabilidad } from "./errores";
+export type { ResultadoSellado } from "./registro";
 
 // ---------------------------------------------------------------------------
 // Verificación (RF10, RF11)
 // ---------------------------------------------------------------------------
 
-export interface EtapaVerificada extends Etapa {
-  evidencias: { url: string; tipo: "foto" | "pdf" }[];
-  /** Hash recalculado con los datos actuales de la base de datos. */
+export interface DocumentoVerificado {
+  id: string;
+  tipoDocumento: string | null;
+  /** Nombre del catálogo o, en evidencias antiguas, el del archivo. */
+  nombre: string;
+  url: string;
+  tipo: "foto" | "pdf";
+  hash: string | null;
+  alterado: boolean;
+}
+
+export interface EtapaVerificada extends Omit<Etapa, "estado"> {
+  /** Estado del registro en la base de datos. */
+  estadoRegistro: Etapa["estado"];
+  evidencias: Documento[];
+  documentos: DocumentoVerificado[];
+  /** Hash recalculado con los datos (y archivos) actuales. */
   hashActual: string;
   /** Hash grabado en la blockchain (null si no hay sello legible). */
   hashEnCadena: string | null;
+  hashGuardado: string | null;
+  hashAnterior: string | null;
+  payloadCanonico: string | null;
+  registradoPor: string | null;
+  /** Resultado de la verificación. */
   estado: EstadoEtapa;
   motivo: string;
 }
@@ -224,12 +69,14 @@ export interface LoteVerificado {
 }
 
 type FilaLoteCompleto = LoteVerificado["lote"] & {
-  etapas: (Etapa & { evidencias: EtapaVerificada["evidencias"] })[];
+  etapas: (Etapa & { evidencias: Documento[] })[];
 };
 
+const SELECT_LOTE_COMPLETO = "*, productores(*), parcelas(*), etapas(*, evidencias(*))";
+
 /**
- * Recalcula el hash de cada etapa con los datos actuales y lo compara con el
- * que está en la blockchain. Devuelve null si el lote no existe.
+ * Recalcula el hash de cada etapa con los datos y archivos actuales, revisa
+ * la cadena y lo compara con la blockchain. Devuelve null si el lote no existe.
  * `cache` evita repetir la verificación si la página y sus metadatos la piden.
  */
 export const verificarLote = cache(async (codigo: string): Promise<LoteVerificado | null> => {
@@ -245,8 +92,6 @@ export const verificarLote = cache(async (codigo: string): Promise<LoteVerificad
   return verificarFila(db, fila, walletOError());
 });
 
-const SELECT_LOTE_COMPLETO = "*, productores(*), parcelas(*), etapas(*, evidencias(url, tipo))";
-
 /** Dirección de nuestra wallet, o null si WALLET_PRIVATE_KEY no está bien configurada. */
 function walletOError(): string | null {
   try {
@@ -257,57 +102,181 @@ function walletOError(): string | null {
   }
 }
 
+type Db = ReturnType<typeof crearClienteAdmin>;
+
+/** El archivo no está en Storage (frente a un fallo de red, que no acusa nada). */
+function esNoEncontrado(error: { status?: number; statusCode?: string; message: string }) {
+  return error.status === 404 || error.statusCode === "404" || /not.?found/i.test(error.message);
+}
+
+/**
+ * SHA-256 del archivo que hay hoy en Storage. `null` si ya no existe;
+ * `undefined` si no se pudo descargar por un fallo de red.
+ */
+async function hashEnStorage(db: Db, ruta: string | null): Promise<string | null | undefined> {
+  if (!ruta) return null;
+  const { data, error } = await db.storage.from("evidencias").download(ruta);
+  if (error) {
+    if (esNoEncontrado(error as never)) return null;
+    console.error("[verificacion] Storage", error);
+    return undefined;
+  }
+  return hashDocumento(data);
+}
+
 async function verificarFila(
-  db: ReturnType<typeof crearClienteAdmin>,
+  db: Db,
   fila: FilaLoteCompleto,
   wallet: string | null,
 ): Promise<LoteVerificado> {
-  const { etapas, ...lote } = fila;
+  const { etapas: filas, ...lote } = fila;
+  const etapas = [...filas].sort((a, b) => a.orden - b.orden);
   let errorRed = wallet === null;
 
-  const verificadas = await Promise.all(
-    etapas.map(async (etapa): Promise<EtapaVerificada> => {
-      const hashActual = hashDeFila(etapa, lote.codigo);
-      let sello = null;
-      if (etapa.tx_hash && wallet) {
+  const preparadas = await Promise.all(
+    etapas.map(async (etapa) => {
+      const esBorrador = etapa.estado === "borrador";
+
+      // Documentos: solo los v2 sellados entran al hash y se rehashean.
+      const documentos: DocumentoEvaluado[] = [];
+      if (!esBorrador && etapa.version_hash === 2) {
+        for (const doc of etapa.evidencias) {
+          if (!doc.hash_sha256) continue;
+          let actual = await hashEnStorage(db, doc.ruta);
+          if (actual === undefined) {
+            errorRed = true;
+            actual = doc.hash_sha256; // sin respuesta no se acusa alteración
+          }
+          documentos.push({ id: doc.id, hashGuardado: doc.hash_sha256, hashActual: actual });
+        }
+      }
+
+      const hashActual = recalcularHash(etapa, lote.codigo, etapa.evidencias);
+
+      let sello: SelloEnCadena | null = null;
+      let sinRespuesta = !wallet;
+      if (!esBorrador && etapa.tx_hash && wallet) {
         try {
           sello = await leerSello(etapa.tx_hash);
         } catch (error) {
           console.error("[verificacion] RPC", error);
+          sinRespuesta = true;
           errorRed = true;
         }
       }
+      const blockchain =
+        sinRespuesta && etapa.tx_hash
+          ? null
+          : evaluarEtapa({
+              hashActual,
+              txHash: etapa.tx_hash,
+              marcadaComoSellada: Boolean(etapa.sellado_en),
+              sello,
+              walletEsperada: wallet ?? "",
+            });
 
-      const resultado = evaluarEtapa({
-        hashActual,
-        txHash: etapa.tx_hash,
-        marcadaComoSellada: Boolean(etapa.sellado_en),
-        sello,
-        walletEsperada: wallet ?? "",
-      });
+      return { etapa, documentos, hashActual, sello, blockchain, esBorrador };
+    }),
+  );
+
+  const resultados = evaluarCadena(
+    preparadas.map((p) => ({
+      numero: p.etapa.orden,
+      version: p.etapa.version_hash,
+      hashGuardado: p.etapa.hash,
+      hashRecalculado: p.hashActual,
+      hashAnteriorGuardado: p.etapa.hash_anterior,
+      documentos: p.documentos,
+      blockchain: p.blockchain,
+      esBorrador: p.esBorrador,
+    })),
+  );
+
+  const verificadas = await Promise.all(
+    preparadas.map(async (p, i): Promise<EtapaVerificada> => {
+      const { estado, motivo, documentosAlterados } = resultados[i];
+      const { etapa, sello } = p;
 
       // Confirmación tardía: el bloque llegó después de responder al operador.
-      if (resultado.estado === "verificado" && !etapa.sellado_en && sello?.fecha) {
+      if (estado === "verificado" && !etapa.sellado_en && sello?.fecha) {
         etapa.sellado_en = sello.fecha.toISOString();
-        await db.from("etapas").update({ sellado_en: etapa.sellado_en }).eq("id", etapa.id);
+        etapa.bloque = sello.bloque;
+        await db
+          .from("etapas")
+          .update({ sellado_en: etapa.sellado_en, bloque: sello.bloque })
+          .eq("id", etapa.id);
       }
 
-      return { ...etapa, hashActual, hashEnCadena: sello?.hash ?? null, ...resultado };
+      const { estado: estadoRegistro, ...resto } = etapa;
+      return {
+        ...resto,
+        estadoRegistro,
+        documentos: etapa.evidencias.map((d) => ({
+          id: d.id,
+          tipoDocumento: d.tipo_documento,
+          nombre:
+            (d.tipo_documento && tipoDocumento(d.tipo_documento)?.nombre) ??
+            d.nombre_original ??
+            "Evidencia",
+          url: d.url,
+          tipo: d.tipo,
+          hash: d.hash_sha256,
+          alterado: documentosAlterados.includes(d.id),
+        })),
+        hashActual: p.hashActual,
+        hashEnCadena: sello?.hash ?? null,
+        hashGuardado: etapa.hash,
+        hashAnterior: etapa.hash_anterior,
+        payloadCanonico: etapa.payload_canonico,
+        registradoPor: etapa.registrado_por,
+        estado,
+        motivo,
+      };
     }),
   );
 
   const estados = verificadas.map((e) => e.estado);
+  const hayAlteracion = estados.some((e) => e === "alterado" || e === "cadena_rota");
   return {
     lote,
     etapas: verificadas,
     // Una alteración detectada se informa aunque otra etapa haya fallado por red.
-    estado: estados.includes("alterado")
-      ? "alterado"
-      : errorRed
-        ? "error_red"
-        : estadoDelLote(estados),
+    estado: hayAlteracion ? "alterado" : errorRed ? "error_red" : estadoDelLote(estados),
     wallet,
     verificadoEn: new Date().toISOString(),
+  };
+}
+
+/**
+ * «Verificar documento»: busca en las etapas selladas del lote un archivo con
+ * ese SHA-256 (calculado en el navegador; el archivo nunca se sube).
+ */
+export async function buscarDocumentoPorHash(
+  codigo: string,
+  hash: string,
+): Promise<{ etapa: TipoEtapa; tipoDocumento: string; nombre: string } | null> {
+  if (!/^[0-9a-f]{64}$/.test(hash)) return null;
+  const { data } = await crearClienteAdmin()
+    .from("evidencias")
+    .select("tipo_documento, nombre_original, etapas!inner(tipo, estado, lotes!inner(codigo))")
+    .eq("hash_sha256", hash)
+    .eq("etapas.estado", "sellada")
+    .eq("etapas.lotes.codigo", codigo)
+    .limit(1)
+    .returns<
+      {
+        tipo_documento: string | null;
+        nombre_original: string | null;
+        etapas: { tipo: TipoEtapa };
+      }[]
+    >();
+  const doc = data?.[0];
+  if (!doc) return null;
+  const id = doc.tipo_documento ?? "";
+  return {
+    etapa: doc.etapas.tipo,
+    tipoDocumento: id,
+    nombre: tipoDocumento(id)?.nombre ?? doc.nombre_original ?? "Documento",
   };
 }
 
@@ -360,11 +329,11 @@ export async function lotesDeDemostracion(): Promise<LoteVerificado[]> {
   const db = crearClienteAdmin();
   const { data, error } = await db
     .from("lotes")
-    .select("*, productores!inner(*), parcelas(*), etapas(*, evidencias(url, tipo))")
+    .select("*, productores!inner(*), parcelas(*), etapas(*, evidencias(*))")
     .ilike("productores.historia", `%${MARCA_DEMO}%`)
     .order("codigo")
     .order("orden", { referencedTable: "etapas" })
-    .limit(3)
+    .limit(4)
     .returns<FilaLoteCompleto[]>();
   if (error) throw error;
 

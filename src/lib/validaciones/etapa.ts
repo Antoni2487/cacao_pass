@@ -91,8 +91,8 @@ export type DatosBorrador = z.infer<ReturnType<typeof esquemaBorrador>>;
 /** Valida los archivos adjuntos. Devuelve un mensaje de error o null. */
 export function validarEvidencias(archivos: File[]): string | null {
   if (archivos.length > MAX_EVIDENCIAS) return `Máximo ${MAX_EVIDENCIAS} archivos.`;
-  const total = archivos.reduce((suma, a) => suma + a.size, 0);
-  if (total > MAX_BYTES_EVIDENCIAS) return "Los archivos superan 4 MB en total.";
+  const pesado = archivos.find((a) => a.size > MAX_BYTES_EVIDENCIAS);
+  if (pesado) return `"${pesado.name}" pesa más de 4 MB.`;
   if (archivos.some((a) => !TIPOS_ARCHIVO_EVIDENCIA.includes(a.type))) {
     return "Solo se aceptan fotos (JPG, PNG, WEBP) o PDF.";
   }

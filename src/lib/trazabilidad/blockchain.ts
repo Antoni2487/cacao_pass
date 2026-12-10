@@ -84,14 +84,17 @@ export async function sellarHash(hash: string): Promise<string> {
 
 /**
  * Espera a que la transacción entre en un bloque, como máximo `msMaximo`.
- * Devuelve la fecha del bloque, o null si aún no se confirma.
+ * Devuelve la fecha y el número del bloque, o null si aún no se confirma.
  */
-export async function esperarConfirmacion(txHash: string, msMaximo: number): Promise<Date | null> {
+export async function esperarConfirmacion(
+  txHash: string,
+  msMaximo: number,
+): Promise<{ fecha: Date; bloque: number } | null> {
   try {
     const recibo = await obtenerProveedor().waitForTransaction(txHash, 1, msMaximo);
     if (!recibo || recibo.status !== 1) return null;
     const bloque = await obtenerProveedor().getBlock(recibo.blockNumber);
-    return bloque ? new Date(bloque.timestamp * 1000) : null;
+    return bloque ? { fecha: new Date(bloque.timestamp * 1000), bloque: recibo.blockNumber } : null;
   } catch {
     return null; // tiempo agotado: se confirmará más tarde
   }
@@ -107,6 +110,8 @@ export interface SelloEnCadena {
   confirmado: boolean;
   /** Fecha del bloque, si está confirmada. */
   fecha: Date | null;
+  /** Número del bloque, si está confirmada. */
+  bloque: number | null;
 }
 
 /** Lee un sello. Devuelve null si la transacción no existe (o el RPC aún no la conoce). */
@@ -127,5 +132,6 @@ export async function leerSello(txHash: string): Promise<SelloEnCadena | null> {
     emisor: tx.from,
     confirmado,
     fecha: bloque ? new Date(bloque.timestamp * 1000) : null,
+    bloque: confirmado ? (recibo?.blockNumber ?? null) : null,
   };
 }

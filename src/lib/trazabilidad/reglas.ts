@@ -42,8 +42,10 @@ export function puedeAgregarDocumento(
   tipo: TipoEtapa,
 ): string | null {
   if (etapa.estado === "sellada") return INMUTABLE;
-  if (tipoDocumento(tipoDoc)?.etapa !== tipo) return "Ese tipo de documento no corresponde a esta etapa.";
-  if (etapa.documentos.length >= MAX_EVIDENCIAS) return `Máximo ${MAX_EVIDENCIAS} documentos por etapa.`;
+  if (tipoDocumento(tipoDoc)?.etapa !== tipo)
+    return "Ese tipo de documento no corresponde a esta etapa.";
+  if (etapa.documentos.length >= MAX_EVIDENCIAS)
+    return `Máximo ${MAX_EVIDENCIAS} documentos por etapa.`;
   return null;
 }
 

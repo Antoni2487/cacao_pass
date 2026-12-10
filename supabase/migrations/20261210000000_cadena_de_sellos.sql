@@ -59,6 +59,7 @@ alter table public.etapas
     check (hash_anterior ~ '^[0-9a-f]{64}$'),
   add column payload_canonico text,
   add column registrado_por text,
+  add column registrado_en timestamptz,
   add column bloque bigint;
 
 comment on column public.etapas.estado is
@@ -70,6 +71,8 @@ comment on column public.etapas.hash_anterior is
 comment on column public.etapas.payload_canonico is
   'JSON canónico exacto que se selló (para mostrarlo y auditarlo).';
 comment on column public.etapas.registrado_por is 'Nombre de quien selló la etapa.';
+comment on column public.etapas.registrado_en is
+  'Momento del sellado (fecha_registro del payload); entra al hash.';
 comment on column public.etapas.bloque is 'Bloque de Polygon que incluye la transacción.';
 
 -- Las etapas que ya existen se sellaron con el hash antiguo.

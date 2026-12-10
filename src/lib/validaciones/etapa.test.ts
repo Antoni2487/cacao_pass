@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { esquemaBorrador, validarContenidoEvidencias } from "./etapa";
+import { esquemaBorrador, validarContenidoEvidencias, validarEvidencias } from "./etapa";
 
 const archivo = (bytes: number[], tipo: string, nombre = "f") =>
   new File([new Uint8Array(bytes)], nombre, { type: tipo });
@@ -91,5 +91,18 @@ describe("esquemaBorrador", () => {
       fecha_fin: "16/09/2026",
     });
     expect(r.error?.issues.map((i) => i.path[0])).toEqual(["fecha", "fecha_fin"]);
+  });
+});
+
+describe("validarEvidencias", () => {
+  const grande = (mb: number, nombre = "a.pdf") =>
+    new File([new Uint8Array(mb * 1024 * 1024)], nombre, { type: "application/pdf" });
+
+  it("el límite de 4 MB es por archivo, no en total", () => {
+    expect(validarEvidencias([grande(3), grande(3)])).toBeNull();
+  });
+
+  it("rechaza un archivo de más de 4 MB nombrándolo", () => {
+    expect(validarEvidencias([grande(5, "acta.pdf")])).toBe('"acta.pdf" pesa más de 4 MB.');
   });
 });

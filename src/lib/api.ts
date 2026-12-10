@@ -1,6 +1,6 @@
 import "server-only";
 import { NextResponse } from "next/server";
-import { ErrorTrazabilidad } from "@/lib/trazabilidad/servicio";
+import { ErrorTrazabilidad } from "@/lib/trazabilidad/errores";
 import { crearClienteServidor } from "@/lib/supabase/server";
 
 /** Respuesta de error uniforme para las API routes: { error: "mensaje" }. */
@@ -17,7 +17,9 @@ export async function usuarioDeLaPeticion(): Promise<string | null> {
 
 /** Convierte cualquier excepción en una respuesta JSON sin filtrar detalles internos. */
 export function manejarError(error: unknown) {
-  if (error instanceof ErrorTrazabilidad) return respuestaError(error.message, error.status);
+  if (error instanceof ErrorTrazabilidad) {
+    return respuestaError(error.message, error.status, error.errores && { errores: error.errores });
+  }
   console.error("[api]", error);
   return respuestaError("Error interno. Inténtalo de nuevo.", 500);
 }

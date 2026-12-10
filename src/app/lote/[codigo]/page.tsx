@@ -316,8 +316,9 @@ function DetalleAlteracion({ resultado }: { resultado: LoteVerificado }) {
       {esDemo && (
         <p className="flex items-start gap-2.5 rounded-2xl border border-dashed border-borde px-4 py-3 text-sm text-tenue">
           <FlaskConical className="mt-0.5 size-4 shrink-0" aria-hidden />
-          Lote de demostración: después de sellarlo, se cambió a propósito un dato directamente en
-          la base de datos para mostrar cómo se detecta.
+          {docs.length > 0
+            ? "Lote de demostración: después de sellarlo, se reemplazó a propósito un documento en el almacenamiento para mostrar cómo se detecta."
+            : "Lote de demostración: después de sellarlo, se cambió a propósito un dato directamente en la base de datos para mostrar cómo se detecta."}
         </p>
       )}
     </>

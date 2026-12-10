@@ -38,47 +38,100 @@ Puedes probarlo tú mismo en Node.js:
 node -e "console.log(require('crypto').createHash('sha256').update('hola').digest('hex'))"
 ```
 
-### El hash de una etapa del lote
+### Tres niveles de hash
 
-Cada etapa (cosecha, fermentación y secado, acopio, planta, exportación) se convierte en un texto JSON y
-se le calcula el hash. Ejemplo real:
+CacaoPass usa SHA-256 en tres niveles. Cada nivel se apoya en el anterior:
+
+| Nivel | Qué se hashea                                                             | Dónde se guarda                                      |
+| ----- | ------------------------------------------------------------------------- | ---------------------------------------------------- |
+| 1     | Los **bytes exactos de cada documento** (PDF o foto)                      | `evidencias.hash_sha256` (y el archivo en Storage)   |
+| 2     | El **registro de la etapa**: datos + hashes de documentos + hash anterior | `etapas.hash` y el JSON exacto en `payload_canonico` |
+| 3     | Solo el hash del nivel 2 se **ancla en Polygon**                          | Campo `data` de una transacción de 0 POL             |
+
+**Nivel 1: hash del documento.** Se calcula al subir el archivo, leyéndolo por trozos. Un solo byte
+distinto da otra huella: por eso «Verificar documento» puede decir si un PDF que te enviaron es el mismo
+que se selló.
+
+**Nivel 2: hash del registro.** Este es el registro real de la etapa 2 (fermentación) del lote de
+ejemplo `LT-26-0007`:
 
 ```json
 {
-  "datos": { "humedad_pct": 7, "notas": "Fermentación 6 días", "peso_kg": 1180 },
-  "fecha": "2026-09-20T14:00:00.000Z",
-  "lote_codigo": "LT-26-0457",
-  "orden": 2,
-  "tipo": "fermentacion_secado",
-  "ubicacion": "Tocache, San Martín"
+  "datos": {
+    "fecha": "2026-11-07T13:00:00.000Z",
+    "fecha_fin": "2026-11-07",
+    "fecha_inicio": "2026-11-01",
+    "kg_masa": 3000,
+    "metodo": "cajon",
+    "remociones": 5,
+    "temp_max_c": 47,
+    "ubicacion": "Módulo de beneficio familiar, Lamas"
+  },
+  "documentos": ["d45dee999e647b2b17b187ef35f397ec48ab5b2e685acdfe55c7c235f5958f52"],
+  "etapa": 2,
+  "fecha_registro": "2026-12-10T06:01:15.714Z",
+  "hash_anterior": "e943d498a0bb6558eae5637be9a5a3fbe2a8af11ab2a23265062d5cd22d74535",
+  "lote": "LT-26-0007",
+  "nombre_etapa": "fermentacion",
+  "registrado_por": "tonileo2154"
 }
 ```
 
-SHA-256 → `5041366202b81266332c8aac605ca6106445c7104be1b2d696c8d4b741ad3bcb`
+SHA-256 → `83a9d6c0a991bd645035ab7ef8f5143442ff8b5a5a76ca3f453bb65cfc62c3cc`, que es lo que quedó
+grabado en Polygon (bloque 55 059 654).
 
-Si alguien cambia la humedad de `7` a `6.5`, el hash pasa a ser
-`c8023ac92e28aa12e35c1da226f3860e1f2a4de0deb6bf794bf3f438fa345064`, completamente distinto.
+- `documentos` son los hashes del nivel 1, ordenados alfabéticamente para que el resultado no dependa
+  del orden en que se subieron.
+- `hash_anterior` es el hash del registro de la **etapa anterior** del mismo lote. La etapa 1 usa el
+  **génesis**: 64 ceros (`000…000`), porque no tiene a quién apuntar.
+- `registrado_por` es el nombre de perfil de quien selló (no su correo: este JSON es público).
+
+### La cadena: por qué cambiar una etapa rompe las siguientes
+
+```text
+Etapa 1            Etapa 2            Etapa 3            Etapa 4            Etapa 5
+ant = 000…000  →   ant = e943…4535 →  ant = 83a9…c3cc →  ant = e336…2c4d →  ant = 33a3…2f44
+hash = e943…4535   hash = 83a9…c3cc   hash = e336…2c4d   hash = 33a3…2f44   hash = 5f9c…db3b
+     │                  │                  │                  │                  │
+═════╧══════════════════╧══════ Polygon Amoy (un sello por etapa) ══════════════╧═════
+```
+
+Si alguien cambia un dato o un documento de la etapa 2, su hash recalculado ya no es `83a9…c3cc`: la
+etapa 2 sale **alterada**. Y como la etapa 3 guarda `ant = 83a9…c3cc`, ya no apunta a una etapa válida:
+la 3, la 4 y la 5 salen con la **cadena rota**. Para «arreglarlo» habría que volver a sellar todas las
+siguientes, y eso deja transacciones nuevas, con fecha, a la vista de cualquiera.
+
+El diagrama para la exposición está en [diagramas/cadena-de-sellos.svg](diagramas/cadena-de-sellos.svg).
+
+### ¿Por qué 64 caracteres?
+
+SHA-256 produce **256 bits**. En hexadecimal cada carácter representa 4 bits, así que 256 / 4 = **64
+caracteres** (`0-9` y `a-f`). Es el mismo número escrito en base 16; en decimal tendría hasta 78 cifras.
+Cuando se habla de «un número enorme» se refiere a esto: hay 2²⁵⁶ huellas posibles, más que átomos en el
+universo observable.
 
 ### ¿Por qué "JSON canónico"?
 
 Para el ser humano estos dos textos dicen lo mismo, pero para SHA-256 son distintos:
 
 ```text
-{"orden":2,"tipo":"cosecha"}
-{ "tipo": "cosecha", "orden": 2 }
+{"etapa":2,"lote":"LT-26-0007"}
+{ "lote": "LT-26-0007", "etapa": 2 }
 ```
 
 Si un día el código arma el JSON con otro orden de claves o con espacios, el hash cambiaría aunque los
 datos no hayan cambiado, y el sistema mostraría una **falsa alerta** de "datos alterados". Para evitarlo,
 siempre lo generamos de la misma forma:
 
-- Claves en **orden alfabético** (también dentro de `datos`).
-- **Sin espacios** ni saltos de línea.
-- Fechas en **ISO 8601 UTC** con milisegundos: `2026-09-20T14:00:00.000Z`. Supabase devuelve las fechas
-  con otro formato (`2026-09-20 14:00:00+00`), así que siempre se convierten antes de calcular el hash.
-- Números como números (`7`, no `"7"`).
+- Claves en **orden alfabético** en todos los niveles (también dentro de `datos`).
+- **Sin espacios** ni saltos de línea (como `json.dumps(obj, sort_keys=True, separators=(",", ":"))`).
+- Fechas en **ISO 8601 UTC** con milisegundos: `2026-11-07T13:00:00.000Z`. Supabase devuelve las fechas
+  con otro formato (`2026-11-07 13:00:00+00`), así que siempre se convierten antes de calcular el hash.
+- Números como números (`5`, no `"5"`), y los campos opcionales vacíos no se incluyen.
 
-Los campos que entran al hash son: `lote_codigo`, `tipo`, `orden`, `ubicacion`, `fecha` y `datos`.
+Las etapas selladas antes de la cadena (versión 1) usaban un JSON más simple, solo con los datos. Se
+siguen verificando con su fórmula original (`version_hash = 1`) y la etapa siguiente puede encadenarse
+sobre ellas.
 
 ---
 
@@ -136,7 +189,14 @@ red anterior y la verificación no las encontraría.
 
 ## 4. Cómo funciona en CacaoPass
 
-### Sellado (cuando el operador registra una etapa)
+### Sellado: borrador → documentos → sellar
+
+Cada etapa pasa por dos pasos:
+
+1. **Borrador.** El operador llena los datos de la etapa y adjunta los documentos. Cada documento se
+   hashea al subirlo. Todo se puede corregir.
+2. **Sellar.** Se habilita cuando están todos los documentos obligatorios y la etapa anterior ya está
+   sellada. Al confirmar, la etapa se congela y ya no se puede cambiar.
 
 ```mermaid
 sequenceDiagram
@@ -145,43 +205,46 @@ sequenceDiagram
     participant BD as Supabase
     participant BC as Polygon
 
-    O->>API: Registrar etapa (ubicación, fecha, humedad…)
-    API->>API: Arma el JSON canónico y calcula SHA-256
-    API->>BD: Guarda la etapa + hash (sellado_en = null)
-    API->>BC: Envía transacción a sí misma con data = hash
-    BC-->>API: tx_hash
-    API->>BD: Guarda tx_hash
-    Note over API,BC: Unos segundos después la transacción se confirma
-    API->>BD: sellado_en = fecha del bloque
+    O->>API: Guardar borrador (datos de la etapa)
+    O->>API: Adjuntar documentos
+    API->>API: SHA-256 de cada archivo
+    API->>BD: Guarda el archivo (Storage) y su hash
+    O->>API: Sellar etapa
+    API->>BD: Lee el hash de la etapa anterior (o génesis)
+    API->>API: JSON canónico + SHA-256 = hash del registro
+    API->>BD: Congela la etapa (solo si sigue en borrador)
+    API->>BC: Transacción a sí misma con data = hash
+    BC-->>API: tx_hash y número de bloque
+    API->>BD: Guarda tx_hash, bloque y sellado_en
 ```
 
 Detalles de diseño:
 
 - **No usamos un smart contract.** La wallet se envía una transacción de 0 POL a sí misma y escribe el
   hash en el campo `data`. Es lo mínimo necesario para dejar el registro y evita escribir, desplegar y
-  auditar un contrato.
-- **Solo el hash sale de nuestro sistema.** Los nombres, coordenadas y pesos nunca se publican en la
-  blockchain. Esto protege la privacidad de los productores y mantiene la transacción pequeña.
-- **Esperamos la confirmación como máximo 8 segundos** (Polygon suele confirmar en 2 a 5). El `tx_hash`
-  se guarda apenas se envía; si el bloque llega más tarde, la siguiente verificación completa
-  `sellado_en` sola. Si el envío falla (por ejemplo, la wallet sin saldo), la etapa queda guardada como
-  pendiente y el botón **Reintentar sellado** (`POST /api/etapas/[id]/sellar`) la vuelve a enviar.
-- **El hash se calcula con la fila ya guardada**, tal como la devuelve la base de datos. Así se usa
-  exactamente el mismo camino que después usará la verificación.
-- **Polygon exige una propina mínima** (unos 30 gwei) por transacción; el código la fija para que la red
-  no rechace el sello.
+  auditar un contrato. El encadenado se valida al verificar, porque `hash_anterior` va dentro del hash.
+- **Solo el hash sale de nuestro sistema.** Los nombres, coordenadas, pesos y documentos nunca se
+  publican en la blockchain. Esto protege la privacidad de los productores.
+- **Congelar con un update condicional** (`where estado = 'borrador'`): si llegan dos clics a la vez,
+  solo uno sella. El otro recibe «Esta etapa ya está sellada y no se puede modificar.»
+- **Esperamos la confirmación como máximo 8 segundos** (Polygon suele confirmar en 2 a 5). Si el envío
+  falla (por ejemplo, la wallet sin saldo), la etapa queda congelada y el botón **Reintentar sellado**
+  reenvía **el mismo hash**. La etapa siguiente no se puede sellar hasta que esta tenga su transacción.
 
 ### Verificación (cuando un comprador escanea el QR)
 
-Para cada etapa del lote, el servidor:
+Para cada etapa, en orden, el servidor:
 
-1. Lee la etapa de la base de datos y **recalcula** el hash a partir de sus datos actuales.
-2. Busca en la blockchain la transacción `tx_hash` y lee el hash que quedó grabado en su campo `data`.
-3. Comprueba que la transacción la envió **nuestra wallet** (comparando la dirección `from`).
-4. Compara: hash recalculado == hash grabado en la blockchain.
+1. **Documentos:** descarga cada archivo de Storage, recalcula su SHA-256 y lo compara con el guardado.
+2. **Cadena:** comprueba que `hash_anterior` sea el hash de la etapa previa (o 64 ceros en la 1).
+3. **Datos:** recalcula el hash del registro con los datos de hoy y lo compara con el guardado.
+4. **Blockchain:** lee la transacción `tx_hash`, comprueba que la envió **nuestra wallet** y que su
+   `data` sea ese hash.
 
-Si todas las etapas coinciden, la página muestra **"Verificado"**. Si alguna no coincide, muestra la
-alerta **"Información no verificada"** (pantalla 07 del Figma).
+El resultado de cada etapa es **verificado**, **pendiente** (aún sin confirmar), **alterado** (con el
+motivo: un documento cambió, falta un documento o los datos cambiaron) o **cadena rota** (no coincide con
+la etapa anterior, o una etapa previa está alterada). Si la blockchain no responde, el sistema no acusa
+nada: muestra «Blockchain no disponible».
 
 ### Pruébalo tú mismo en el explorador
 
@@ -206,11 +269,16 @@ solo sirve como referencia rápida en el panel.
 el paso 3 comprueba que la transacción la haya enviado nuestra wallet: para falsificarla necesitaría la
 clave privada.
 
-### La demo del lote alterado
+### La demo de los lotes alterados
 
-Uno de los tres lotes de ejemplo se modifica a propósito **directamente en Supabase** (por ejemplo, se
-cambia la humedad de una etapa) después de haber sido sellado. Al escanear su QR, el servidor recalcula
-el hash, ya no coincide con el de la blockchain y aparece la alerta en vivo.
+De los 4 lotes de ejemplo, dos se modifican a propósito **después** de sellarlos:
+
+- `LT-26-0009`: se reemplaza en Storage el PDF de la ficha de fermentación (etapa 2). La etapa 2 sale
+  alterada («Un documento cambió después del sellado.») y las etapas 3 a 5 con la cadena rota.
+- `LT-26-0010`: se cambia la humedad de la etapa de calidad (4) directo en la base de datos. La etapa 4
+  sale alterada («Los datos cambiaron después del sellado.») y la 5 con la cadena rota.
+
+El guion completo de la demo está en [07-guion-de-la-demo.md](07-guion-de-la-demo.md).
 
 ---
 
@@ -242,11 +310,22 @@ confiar en la palabra de la empresa. Con la blockchain puede comprobarlo él mis
 nadie.
 
 **¿Se guardan los datos del productor en la blockchain?**
-No. Solo un hash de 64 caracteres. A partir del hash no se pueden reconstruir los datos.
+No. Solo un hash de 64 caracteres por etapa. A partir del hash no se pueden reconstruir los datos.
+
+**¿Por qué el hash tiene 64 caracteres?**
+SHA-256 produce 256 bits; en hexadecimal, cada carácter son 4 bits: 256 / 4 = 64.
+
+**¿Qué pasa si alguien cambia una etapa y vuelve a calcular todos los hashes?**
+Tendría que volver a sellar en Polygon esa etapa y todas las siguientes. Esas transacciones nuevas
+quedan con su fecha, a la vista de cualquiera, y los sellos originales siguen ahí: la diferencia se nota.
+
+**¿Cómo sé que un PDF que me enviaron es el original?**
+En la página del lote, «Verificar documento»: se calcula su SHA-256 y se busca entre los documentos
+sellados. Si alguien le cambió un solo byte, no coincide.
 
 **¿Cuánto cuesta?**
 Unos 0.006 POL por etapa en la red principal de Polygon (noviembre de 2026). Toda la demo
-(3 lotes de ejemplo y pruebas) cabe en 1-2 POL.
+(4 lotes de ejemplo, 18 sellos) costó 0.04 POL en Amoy.
 
 **¿El comprador necesita saber de blockchain o tener una wallet?**
 No. Escanea el QR con la cámara del celular y ve "Verificado" o la alerta. Si quiere, puede abrir el

@@ -106,27 +106,29 @@ en tu computadora. Lo único que necesita es un poco de POL para pagar el gas de
    npm run wallet:saldo
    ```
 
-Si la wallet se queda sin saldo, el registro de la etapa no se pierde: queda guardada como pendiente
-y el detalle del lote muestra el botón **Reintentar sellado**.
+Si la wallet se queda sin saldo, la etapa no se pierde: queda congelada sin transacción y su pantalla
+muestra el botón **Reintentar sellado**, que reenvía el mismo hash.
 
 ### Lotes de ejemplo para la demo
 
-Con la wallet cargada, un comando crea 3 productores, sus parcelas y 3 lotes, y sella cada etapa en
-blockchain (13 sellos, unos 0.08 POL):
+Con la wallet cargada, un comando crea 4 productores, sus parcelas y 4 lotes con todos sus documentos
+(PDF de ejemplo generados por el script) y sella cada etapa en blockchain (18 sellos, unos 0.04 POL):
 
 ```bash
-npm run lotes:ejemplo
+npm run lotes:ejemplo                 # crea los lotes (no hace nada si ya existen)
+npm run lotes:ejemplo -- --reiniciar  # los borra (con sus archivos) y los vuelve a crear
 ```
 
-| Lote                                  | Qué muestra la página pública del QR                         |
-| ------------------------------------- | ------------------------------------------------------------ |
-| Familia Huamán Torres (5 etapas)      | **Verificado**, recorrido completo hasta el Callao           |
-| Cooperativa Agraria Selva Central (3) | **Verificado**, lote en tránsito                             |
-| Asociación Cacao Fino Quillabamba (5) | **Alerta**: el peso del acopio se cambió después del sellado |
+| Lote                                  | Qué muestra la página pública del QR                                            |
+| ------------------------------------- | ------------------------------------------------------------------------------- |
+| Familia Huamán Torres (5 etapas)      | **Verificado**, cadena completa hasta el Callao                                 |
+| Cooperativa Agraria Selva Central (3) | **Verificado**; la etapa 4 está en borrador y no se publica                     |
+| Asociación Cacao Fino Quillabamba (5) | **Alerta**: se reemplazó el PDF de la ficha de fermentación (etapa 2)           |
+| Familia Ccahuana Quispe (5)           | **Alerta**: se cambió la humedad de la etapa de calidad (4) en la base de datos |
 
-El tercero se altera a propósito: después de sellarlo, el script cambia el peso del acopio de 810 a
-950 kg directo en la base de datos, sin volver a sellar. Es exactamente lo que haría alguien que
-manipula los registros, y la verificación lo detecta.
+Los dos últimos se alteran a propósito después de sellarlos, sin volver a sellar: es exactamente lo que
+haría alguien que manipula los registros, y la verificación lo detecta, junto con la cadena rota en las
+etapas siguientes.
 
 - Antes de empezar revisa el saldo y se detiene si no alcanza, sin crear nada.
 - Si los lotes ya existen no hace nada. `npm run lotes:ejemplo -- --reiniciar` los borra y los vuelve

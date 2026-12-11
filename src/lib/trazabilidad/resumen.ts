@@ -50,7 +50,9 @@ export function resumirVerificaciones(
   for (const { lote, etapas, estado } of lotes) {
     switch (estado) {
       case "alterado": {
-        const etapa = etapas.find((e) => e.estado === "alterado");
+        const etapa =
+          etapas.find((e) => e.estado === "alterado") ??
+          etapas.find((e) => e.estado === "cadena_rota");
         resumen.alertas.push({
           codigo: lote.codigo,
           productor: lote.productores?.nombre ?? "—",

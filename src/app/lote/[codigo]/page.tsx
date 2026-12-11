@@ -13,7 +13,11 @@ import {
 } from "lucide-react";
 import { ButtonLink } from "@/components/ui/button";
 import { DocumentoPasaporte } from "@/components/publico/documento-pasaporte";
-import { datosDelPasaporte, huellaDelLote } from "@/components/publico/datos-pasaporte";
+import {
+  datosDelPasaporte,
+  huellaDelLote,
+  soloSelladas,
+} from "@/components/publico/datos-pasaporte";
 import { Bloque, CabeceraPublica, MapaParcela, iniciales } from "@/components/publico/piezas";
 import { separarMarcaDemo } from "@/lib/demo";
 import { registrarEscaneo, verificarLote, type LoteVerificado } from "@/lib/trazabilidad/servicio";
@@ -27,7 +31,8 @@ async function cargar(codigo: string) {
   if (!PATRON_CODIGO_LOTE.test(codigo)) notFound();
   const resultado = await verificarLote(codigo);
   if (!resultado) notFound();
-  return resultado;
+  // El público no ve los borradores.
+  return soloSelladas(resultado);
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
@@ -232,33 +237,73 @@ function EstadoVerificacion({ estado }: { estado: keyof typeof mensajes }) {
 // ---------------------------------------------------------------------------
 
 function DetalleAlteracion({ resultado }: { resultado: LoteVerificado }) {
-  const { lote } = resultado;
-  const alterada = resultado.etapas.find((e) => e.estado === "alterado")!;
+  const { lote, etapas } = resultado;
+  // Donde empieza el problema: la primera etapa alterada o con el enlace roto.
+  const origen = etapas.find((e) => e.estado === "alterado" || e.estado === "cadena_rota")!;
+  const previa = etapas.find((e) => e.orden === origen.orden - 1);
+  const arrastradas = etapas.filter((e) => e.orden > origen.orden && e.estado === "cadena_rota");
+  const docs = origen.documentos.filter((d) => d.alterado);
   const { esDemo } = separarMarcaDemo(lote.productores.historia);
 
   return (
     <>
       <Bloque
-        titulo={`Qué no coincide en la etapa de ${ETIQUETAS.tipoEtapa[alterada.tipo].toLowerCase()}`}
+        titulo={`Qué no coincide en la etapa ${origen.orden}: ${ETIQUETAS.tipoEtapa[origen.tipo].toLowerCase()}`}
       >
-        <p className="text-sm leading-relaxed text-tenue">
-          Cada etapa se resume en una huella digital (hash SHA-256) que se graba en blockchain y ya
-          no se puede cambiar. Si alguien modifica un dato, la huella calculada hoy deja de
-          coincidir.
+        <p className="text-sm font-semibold text-error-700">{origen.motivo}</p>
+        <p className="mt-2 text-sm leading-relaxed text-tenue">
+          Cada etapa se resume en una huella digital (hash SHA-256) de sus datos, de sus documentos
+          y del hash de la etapa anterior. Esa huella se graba en blockchain y ya no se puede
+          cambiar.
         </p>
-        <dl className="mt-4 flex flex-col gap-2">
-          <Huella
-            nombre="Huella sellada en blockchain"
-            valor={alterada.hashEnCadena}
-            clase="text-exito-700"
-          />
-          <Huella
-            nombre="Huella de los datos actuales"
-            valor={alterada.hashActual}
-            clase="text-error-700"
-          />
-        </dl>
-        <p className="mt-3 text-xs text-tenue">{alterada.motivo}</p>
+
+        {docs.length > 0 ? (
+          <ul className="mt-4 flex flex-col gap-2">
+            {docs.map((d) => (
+              <li key={d.id} className="rounded-xl bg-crema p-3 text-sm">
+                <p className="font-semibold">{d.nombre}</p>
+                <p className="text-xs text-tenue">Huella sellada</p>
+                <p className="font-mono text-[13px] break-all text-exito-700">{d.hash}</p>
+                <p className="mt-1 text-xs text-error-700">
+                  El archivo guardado hoy ya no tiene esa huella (o no está).
+                </p>
+              </li>
+            ))}
+          </ul>
+        ) : origen.estado === "cadena_rota" ? (
+          <dl className="mt-4 flex flex-col gap-2">
+            <Huella
+              nombre={`Hash de la etapa ${origen.orden - 1}`}
+              valor={previa?.hashGuardado ?? (origen.orden === 1 ? "0".repeat(64) : null)}
+              clase="text-exito-700"
+            />
+            <Huella
+              nombre={`Hash anterior guardado en la etapa ${origen.orden}`}
+              valor={origen.hashAnterior}
+              clase="text-error-700"
+            />
+          </dl>
+        ) : (
+          <dl className="mt-4 flex flex-col gap-2">
+            <Huella
+              nombre="Huella sellada en blockchain"
+              valor={origen.hashEnCadena ?? origen.hashGuardado}
+              clase="text-exito-700"
+            />
+            <Huella
+              nombre="Huella de los datos actuales"
+              valor={origen.hashActual}
+              clase="text-error-700"
+            />
+          </dl>
+        )}
+
+        {arrastradas.length > 0 && (
+          <p className="mt-3 text-xs text-tenue">
+            Como cada etapa incluye el hash de la anterior, las etapas{" "}
+            {arrastradas.map((e) => e.orden).join(", ")} quedan con la cadena rota.
+          </p>
+        )}
       </Bloque>
 
       <Bloque titulo="Qué hacer">
@@ -271,8 +316,9 @@ function DetalleAlteracion({ resultado }: { resultado: LoteVerificado }) {
       {esDemo && (
         <p className="flex items-start gap-2.5 rounded-2xl border border-dashed border-borde px-4 py-3 text-sm text-tenue">
           <FlaskConical className="mt-0.5 size-4 shrink-0" aria-hidden />
-          Lote de demostración: después de sellarlo, se cambió a propósito un peso directamente en
-          la base de datos para mostrar cómo se detecta.
+          {docs.length > 0
+            ? "Lote de demostración: después de sellarlo, se reemplazó a propósito un documento en el almacenamiento para mostrar cómo se detecta."
+            : "Lote de demostración: después de sellarlo, se cambió a propósito un dato directamente en la base de datos para mostrar cómo se detecta."}
         </p>
       )}
     </>

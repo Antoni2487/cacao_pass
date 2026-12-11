@@ -45,7 +45,8 @@ src/
 │   │   ├── page.tsx               02 · Dashboard
 │   │   ├── productores/           Listado, alta, detalle con parcelas
 │   │   ├── lotes/                 Listado, alta, 04 · Detalle del lote
-│   │   ├── etapas/nueva/          03 · Registrar etapa
+│   │   │   └── [codigo]/etapas/[numero]/  Etapa: borrador, documentos y botón de sellar
+│   │   ├── etapas/nueva/          Lotes en curso con «Continuar: etapa N»
 │   │   └── qr/                    Códigos QR de todos los lotes
 │   ├── lote/[codigo]/             05 · Pasaporte digital / 07 · Alerta (públicas)
 │   │   └── recorrido/             06 · Recorrido del lote (pública)
@@ -56,11 +57,15 @@ src/
 │   └── publico/                   Piezas de las páginas públicas: Bloque, MapaParcela…
 ├── lib/
 │   ├── trazabilidad/              Núcleo del sistema (con pruebas *.test.ts)
-│   │   ├── hash.ts                JSON canónico + SHA-256
-│   │   ├── blockchain.ts          Sellar y leer en Polygon (solo servidor)
-│   │   ├── verificacion.ts        Reglas puras: verificado / alterado / pendiente
+│   │   ├── hash.ts                JSON canónico, hash del registro (v1 y v2), SHA-256 de archivos, GENESIS
+│   │   ├── catalogo.ts            Campos de las 5 etapas del INIA, tipos de documento y avisos
+│   │   ├── reglas.ts              Orden de etapas, obligatorios e inmutabilidad (funciones puras)
+│   │   ├── cadena.ts              De una fila de etapas al registro que se hashea
+│   │   ├── verificacion.ts        evaluarCadena: verificado / alterado / cadena rota / pendiente
+│   │   ├── registro.ts            Escritura: borrador, documentos, sellar, reintentar (solo servidor)
+│   │   ├── servicio.ts            Lectura: verificar lote, buscar documento por hash, dashboard
+│   │   ├── presentacion.ts        Datos clave de cada etapa para mostrar
 │   │   ├── etapas.ts              Orden de etapas y estado del lote
-│   │   ├── servicio.ts            Casos de uso: registrar, reintentar, verificar
 │   │   ├── resumen.ts             Conteo de lotes verificados / alterados para el dashboard
 │   │   ├── red.ts                 Redes Amoy y Polygon (NEXT_PUBLIC_RED_BLOCKCHAIN)
 │   │   └── explorador.ts          Enlaces a polygonscan (seguro en el navegador)
@@ -74,34 +79,43 @@ src/
 │   └── use-form-action.ts         Hook para formularios que no se vacían ante errores
 ├── types/dominio.ts               Tipos de las tablas y textos para mostrar
 └── middleware.ts                  Refresca la sesión y protege /panel
-scripts/                           wallet-nueva y wallet-saldo
+scripts/                           lotes-de-ejemplo, pruebas-seguridad, wallet-nueva y wallet-saldo
 supabase/migrations/               Esquema SQL con RLS
 docs/                              Esta documentación
 ```
 
 ## API
 
-| Método | Endpoint                        | Acceso        | Qué hace                                                                |
-| ------ | ------------------------------- | ------------- | ----------------------------------------------------------------------- |
-| POST   | `/api/etapas`                   | Sesión        | Guarda la etapa (multipart, con evidencias), calcula el hash y la sella |
-| POST   | `/api/etapas/[id]/sellar`       | Sesión        | Reintenta el sellado; se niega si los datos cambiaron desde el registro |
-| GET    | `/api/lotes/[codigo]/verificar` | Público       | Recalcula hashes, los compara con la blockchain y devuelve el resultado |
-| GET    | `/api/lotes/[codigo]/qr`        | Público       | PNG del QR (`?descargar=1` lo descarga como archivo)                    |
-| GET    | `/api/cron/mantener-activo`     | `CRON_SECRET` | Cron diario de Vercel: consulta liviana para que Supabase no se pause   |
+| Método | Endpoint                                  | Acceso        | Qué hace                                                                   |
+| ------ | ----------------------------------------- | ------------- | -------------------------------------------------------------------------- |
+| POST   | `/api/lotes/[codigo]/etapas/[numero]`     | Sesión        | Crea o actualiza el borrador de la etapa 1-5 (form-data)                   |
+| POST   | `/api/etapas/[id]/documentos`             | Sesión        | Adjunta un documento (tipo del catálogo + archivo ≤ 4 MB) y su SHA-256     |
+| DELETE | `/api/documentos/[id]`                    | Sesión        | Quita un documento de una etapa en borrador                                |
+| POST   | `/api/etapas/[id]/sellar`                 | Sesión        | Sella el borrador encadenado; si ya estaba congelado, reintenta el envío   |
+| POST   | `/api/lotes/[codigo]/verificar-documento` | Público       | ¿Este archivo es uno de los sellados? (lo hashea en memoria, no lo guarda) |
+| GET    | `/api/lotes/[codigo]/verificar`           | Público       | Recalcula hashes, los compara con la blockchain y devuelve el resultado    |
+| GET    | `/api/lotes/[codigo]/qr`                  | Público       | PNG del QR (`?descargar=1` lo descarga como archivo)                       |
+| GET    | `/api/cron/mantener-activo`               | `CRON_SECRET` | Cron diario de Vercel: consulta liviana para que Supabase no se pause      |
 
 Los errores siempre responden `{ "error": "mensaje" }` con el código HTTP adecuado (401 sin sesión,
-404 lote inexistente, 409 etapa repetida, 422 validación). La creación de lotes es una Server Action
+404 lote inexistente, 409 etapa sellada o fuera de orden, 413 archivo de más de 4 MB, 422 validación,
+con `errores` por campo). La verificación pública no incluye las etapas en borrador. La creación de lotes es una Server Action
 del panel, por eso no tiene endpoint propio.
 
 ## Flujo de registro de una etapa
 
-1. `EtapaForm` envía el formulario (con las fotos o PDF) a `POST /api/etapas`.
-2. La ruta comprueba la sesión y valida con Zod. La fecha del formulario se interpreta en hora de Lima.
-3. `registrarEtapa` comprueba que sea la siguiente etapa en orden y la inserta con la service role.
-4. Lee la fila guardada, calcula su hash y lo guarda. Actualiza el estado del lote.
-5. Sube las evidencias a Supabase Storage.
-6. Sella en Polygon y espera la confirmación hasta 8 segundos.
-7. El panel redirige al detalle del lote; si el sellado falló, avisa y ofrece reintentar.
+1. El operador abre `/panel/lotes/<codigo>/etapas/<n>`. Si la etapa anterior no está sellada, la
+   pantalla lo dice y enlaza a ella (`puedeGuardarBorrador`).
+2. **Guardar borrador:** `FormularioEtapa` envía los campos de `CAMPOS_ETAPA[tipo]`; `guardarBorrador`
+   los valida con Zod y hace insert o update **solo si la etapa sigue en borrador**. En la etapa 1 añade
+   a `datos` el productor, la parcela (con coordenadas) y la variedad, para que queden sellados.
+3. **Documentos:** cada archivo va a `subirDocumento`: se revisan su tipo y sus primeros bytes, se calcula
+   su SHA-256, se sube a Storage (`evidencias/<codigo>/<etapa>/<uuid>.<ext>`) y se guarda su fila.
+4. **Sellar:** `sellarEtapa` aplica `puedeSellar` (orden y obligatorios), toma el hash de la etapa
+   anterior o el génesis, arma el registro con `entradaDesdeFila`, lo hashea y **congela** la etapa con
+   un update condicional. Luego envía el hash a Polygon y espera la confirmación hasta 8 segundos.
+5. Si el envío falla, la etapa queda congelada sin `tx_hash` y la pantalla ofrece **Reintentar
+   sellado**, que reenvía el mismo hash (y se niega si los datos cambiaron desde que se congeló).
 
 ## Alertas del dashboard
 
@@ -144,9 +158,13 @@ claro y la segunda es la garantía real.
 npm test
 ```
 
-Hay 32 pruebas con Vitest sobre las piezas que no pueden fallar: el JSON canónico y el hash, las reglas
-de verificación (datos alterados, sello de otra wallet, transacción inexistente), el orden de las etapas
-y la fecha en hora de Lima, la elección de red y el resumen de alertas del dashboard. Además, el flujo sellar → leer → verificar → alterar se probó contra una
+Hay 110 pruebas con Vitest sobre las piezas que no pueden fallar: el JSON canónico, el hash del registro
+y el de archivos (vector conocido de SHA-256, archivos de 3 MB), la evaluación de la cadena (dato o
+documento alterado, documento faltante, `hash_anterior` manipulado, etapa v2 sobre v1, red caída), las
+reglas de orden, obligatorios e inmutabilidad, el catálogo de las 5 etapas, las validaciones (archivos
+disfrazados, límite por archivo), la elección de red y el resumen de alertas del dashboard.
+`node scripts/pruebas-seguridad.mjs` prueba el control de acceso y las entradas contra un servidor en
+marcha. Además, el flujo sellar → leer → verificar → alterar se probó contra una
 blockchain local (Ganache con el chainId de Amoy).
 
 ## Convenciones de código

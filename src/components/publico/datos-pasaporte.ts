@@ -16,6 +16,11 @@ export function datosDelPasaporte({ lote }: LoteVerificado): DatosPasaporte {
 
 /** Hash de la última etapa sellada: el que se imprime en la franja del documento. */
 export function huellaDelLote({ etapas }: LoteVerificado) {
-  const sellada = [...etapas].reverse().find((e) => e.tx_hash);
-  return sellada ? (sellada.hashEnCadena ?? sellada.hashActual) : null;
+  const sellada = [...etapas].reverse().find((e) => e.estadoRegistro === "sellada" && e.tx_hash);
+  return sellada ? (sellada.hashEnCadena ?? sellada.hashGuardado ?? sellada.hashActual) : null;
+}
+
+/** Lo que ve el público: sin las etapas en borrador. */
+export function soloSelladas(resultado: LoteVerificado): LoteVerificado {
+  return { ...resultado, etapas: resultado.etapas.filter((e) => e.estadoRegistro === "sellada") };
 }

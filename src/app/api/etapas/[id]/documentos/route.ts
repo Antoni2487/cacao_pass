@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { leerFormulario } from "@/lib/formulario";
 import { manejarError, respuestaError, usuarioDeLaPeticion } from "@/lib/api";
 import { subirDocumento } from "@/lib/trazabilidad/registro";
 import { MAX_BYTES_EVIDENCIAS } from "@/lib/validaciones/etapa";
@@ -15,7 +16,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   if (!z.uuid().safeParse(id).success) return respuestaError("Etapa no válida.", 400);
 
   try {
-    const formData = await request.formData();
+    const formData = await leerFormulario(request);
     const tipoDocumento = formData.get("tipo_documento");
     const archivo = formData.get("archivo");
     if (typeof tipoDocumento !== "string" || !(archivo instanceof File) || archivo.size === 0) {

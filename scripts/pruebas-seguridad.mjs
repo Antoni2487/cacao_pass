@@ -99,6 +99,11 @@ await caso(
   estado(400),
 );
 await caso(
+  "verificar-documento sin formulario → 400",
+  post(`/api/lotes/${LOTE}/verificar-documento`, undefined),
+  estado(400),
+);
+await caso(
   "verificar-documento con 5 MB → 413",
   post(`/api/lotes/${LOTE}/verificar-documento`, archivo(new Uint8Array(5 * 1024 * 1024))),
   estado(413),

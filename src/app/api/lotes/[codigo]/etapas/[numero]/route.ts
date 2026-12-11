@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { leerFormulario } from "@/lib/formulario";
 import { manejarError, respuestaError, usuarioConNombre } from "@/lib/api";
 import { PATRON_CODIGO_LOTE } from "@/lib/qr";
 import { guardarBorrador } from "@/lib/trazabilidad/registro";
@@ -19,7 +20,7 @@ export async function POST(request: Request, { params }: Params) {
   if (!/^[1-5]$/.test(numero)) return respuestaError("Esa etapa no existe.", 404);
 
   try {
-    const formData = await request.formData();
+    const formData = await leerFormulario(request);
     const campos = Object.fromEntries(
       [...formData.entries()].filter(([, valor]) => typeof valor === "string"),
     );

@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { leerFormulario } from "@/lib/formulario";
 import { manejarError, respuestaError } from "@/lib/api";
 import { PATRON_CODIGO_LOTE } from "@/lib/qr";
 import { hashDocumento } from "@/lib/trazabilidad/hash";
@@ -20,7 +21,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ cod
   }
 
   try {
-    const archivo = (await request.formData()).get("archivo");
+    const archivo = (await leerFormulario(request)).get("archivo");
     if (!(archivo instanceof File) || archivo.size === 0) {
       return respuestaError("Elige un archivo.", 422);
     }

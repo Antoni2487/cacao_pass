@@ -2,7 +2,7 @@ import type { TipoEtapa } from "@/types/dominio";
 
 /**
  * Qué se registra en cada etapa y qué documentos la respaldan.
- * Fuente: especificación del profesor (docs/superpowers/specs/2026-12-09-cadena-de-sellos.pdf),
+ * Fuente: especificación del profesor (docs/especificacion-cadena-de-sellos.pdf),
  * con valores de referencia del INIA y las NTP-ISO 1114 y 2451.
  *
  * Cambiar un `nombre` de campo cambia el hash de las etapas nuevas, no el de

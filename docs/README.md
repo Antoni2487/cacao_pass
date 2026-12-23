@@ -17,8 +17,8 @@ esos conceptos.
 
 | Día | Alcance                                                                                           | Estado   |
 | --- | ------------------------------------------------------------------------------------------------- | -------- |
-| 1   | Proyecto, base de datos con RLS, login, productores, parcelas, lotes y dashboard básico           | ✅ Hecho |
-| 2   | Registro de etapas, hash + sellado en Polygon, QR, páginas públicas y verificación                | ✅ Hecho |
-| 3   | Dashboard completo, 3 lotes de ejemplo (uno alterado), portada, rediseño y seguridad              | ✅ Hecho |
-| 4   | Deploy en Vercel y QR que abre el sitio                                                           | ✅ Hecho |
-| 5   | Cadena de sellos: 5 etapas del INIA, documentos con SHA-256, hash encadenado, verificar documento | ✅ Hecho |
+| 1   | Proyecto, base de datos con RLS, login, productores, parcelas, lotes y dashboard básico           | Hecho    |
+| 2   | Registro de etapas, hash + sellado en Polygon, QR, páginas públicas y verificación                | Hecho    |
+| 3   | Dashboard completo, 3 lotes de ejemplo (uno alterado), portada, rediseño y seguridad              | Hecho    |
+| 4   | Deploy en Vercel y QR que abre el sitio                                                           | Hecho    |
+| 5   | Cadena de sellos: 5 etapas del INIA, documentos con SHA-256, hash encadenado, verificar documento | Hecho    |

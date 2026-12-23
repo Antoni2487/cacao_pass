@@ -4,7 +4,9 @@ Trazabilidad verificable del cacao peruano. Cada lote de exportación recibe un 
 "pasaporte digital": origen, productor, parcela y recorrido hasta el puerto. Cada etapa del recorrido
 se **sella en blockchain** (Polygon) para demostrar que los datos no fueron alterados.
 
-Demo para el curso _Innovación y Desarrollo Tecnológico_ (caso Machu Picchu Foods).
+**Demo:** https://cacaopass.vercel.app
+
+Proyecto para el curso _Innovación y Desarrollo Tecnológico_ (caso Machu Picchu Foods).
 
 ## Stack
 

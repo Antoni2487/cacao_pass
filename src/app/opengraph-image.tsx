@@ -26,7 +26,6 @@ export default async function Image() {
           fontFamily: "Georgia, serif",
         }}
       >
-        {/* eslint-disable-next-line @next/next/no-img-element -- ImageResponse solo admite <img> */}
         <img src={mazorca} width={300} height={300} alt="" />
         <div style={{ display: "flex", flexDirection: "column", maxWidth: 680 }}>
           <div style={{ display: "flex", fontSize: 40, color: "#e9c46a" }}>CacaoPass</div>
